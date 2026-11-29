@@ -20,9 +20,13 @@
   <div class="intro">
     <div>
       <h1>Genera tu pase de abordar</h1>
-      <p>Llena los datos en orden. Cada casilla se revisa con su regla léxica y el pase se va armando a la derecha.</p>
+      <p>Llena los datos en orden. Primero <b>valida lo léxico</b>; cuando se cumplan todas las reglas se desbloquea <b>validar lo sintáctico</b>, y cuando eso también esté bien, se puede <b>generar el pase</b>.</p>
     </div>
-    <button class="link-btn" id="btn-quick-fill" type="button">llenar con datos de prueba</button>
+    <div class="pruebas">
+      datos de prueba:
+      <button class="link-btn" id="btn-quick-fill" type="button">directo</button>
+      <button class="link-btn" id="btn-quick-fill-escala" type="button">con escala</button>
+    </div>
   </div>
 
   <div class="mesa">
@@ -32,26 +36,22 @@
       <fieldset>
         <legend><em>1.</em>Reservación y pasajero <small>R1–R3</small></legend>
         <div class="fila dos">
-          <div class="campo" id="field-wrap-r1" data-r="r1">
-            <label for="inp-r1">Código de reservación <span class="rtag">R1</span></label>
-            <div class="caja"><input id="inp-r1" maxlength="6" placeholder="K7TQ2M" spellcheck="false"><span class="marca"></span></div>
-            <p class="ayuda" data-hint="6 letras o números">6 letras o números</p>
+          <div class="campo" id="field-wrap-pnr">
+            <label for="inp-pnr">Código de reservación <span class="rtag">R1</span></label>
+            <div class="caja"><input id="inp-pnr" placeholder="K7TQ2M" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
+            <p class="ayuda" data-hint="6 letras mayúsculas o números">6 letras mayúsculas o números</p>
           </div>
-          <div class="campo" id="field-wrap-r2" data-r="r2">
-            <label for="inp-r2">Nombre del pasajero <span class="rtag">R2</span></label>
-            <div class="caja"><input id="inp-r2" maxlength="40" placeholder="APELLIDO/NOMBRE" spellcheck="false"><span class="marca"></span></div>
+          <div class="campo" id="field-wrap-pax">
+            <label for="inp-pax">Nombre del pasajero <span class="rtag">R2</span></label>
+            <div class="caja"><input id="inp-pax" placeholder="APELLIDO/NOMBRE" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
             <p class="ayuda" data-hint="Como en tu identificación: APELLIDO/NOMBRE">Como en tu identificación: APELLIDO/NOMBRE</p>
           </div>
         </div>
         <div class="fila">
-          <div class="campo" id="field-wrap-r3" data-r="r3">
-            <span class="etq">Clase de servicio <span class="rtag">R3</span></span>
-            <div class="opciones tres" id="class-selector">
-              <button type="button" class="btn-class" data-val="Turista" aria-pressed="false">Turista</button>
-              <button type="button" class="btn-class" data-val="Premier" aria-pressed="false">Premier</button>
-              <button type="button" class="btn-class" data-val="Primera" aria-pressed="false">Primera</button>
-            </div>
-            <p class="ayuda" data-hint="Elige una">Elige una</p>
+          <div class="campo" id="field-wrap-clase">
+            <label for="inp-clase">Clase de servicio <span class="rtag">R3</span></label>
+            <div class="caja"><input id="inp-clase" placeholder="Turista, Premier o Primera" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
+            <p class="ayuda" data-hint="Escribe Turista, Premier o Primera">Escribe Turista, Premier o Primera</p>
           </div>
         </div>
       </fieldset>
@@ -59,79 +59,150 @@
       <fieldset>
         <legend><em>2.</em>Tipo de vuelo <small>R4</small></legend>
         <div class="fila">
-          <div class="campo" id="field-wrap-r4" data-r="r4">
-            <span class="etq">Modalidad <span class="rtag">R4</span></span>
-            <div class="opciones dos" id="flight-type-selector">
-              <button type="button" class="btn-flight-type" data-val="DIRECTO" aria-pressed="false">Directo</button>
-              <button type="button" class="btn-flight-type" data-val="CON ESCALA" aria-pressed="false">Con escala</button>
-            </div>
-            <p class="ayuda" data-hint="Directo o con escala">Directo o con escala</p>
+          <div class="campo" id="field-wrap-tipo">
+            <label for="inp-tipo">Tipo de vuelo <span class="rtag">R4</span></label>
+            <div class="caja"><input id="inp-tipo" placeholder="DIRECTO o CON ESCALA" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
+            <p class="ayuda" data-hint="Escribe DIRECTO o CON ESCALA">Escribe DIRECTO o CON ESCALA</p>
           </div>
         </div>
       </fieldset>
 
       <fieldset>
-        <legend><em>3.</em>Tramo 1 <small>R5–R11</small></legend>
-
-        <div class="fila">
-          <div class="campo" id="field-wrap-r5" data-r="r5">
-            <label for="inp-r5">Número de vuelo <span class="rtag">R5</span></label>
-            <div class="caja"><input id="inp-r5" maxlength="6" placeholder="AT1205" spellcheck="false"><span class="marca"></span></div>
+        <legend><em>3.</em>Tramo 1 <small>R5–R11 · R13–R15</small></legend>
+        <div class="fila dos">
+          <div class="campo" id="field-wrap-t1num">
+            <label for="inp-t1num">Número de tramo <span class="rtag">R15</span></label>
+            <div class="caja"><input id="inp-t1num" placeholder="1 o 2" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
+            <p class="ayuda" data-hint="Un dígito: 1 o 2">Un dígito: 1 o 2</p>
+          </div>
+          <div class="campo" id="field-wrap-t1vuelo">
+            <label for="inp-t1vuelo">Número de vuelo <span class="rtag">R5</span></label>
+            <div class="caja"><input id="inp-t1vuelo" placeholder="AT1205" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
             <p class="ayuda" data-hint="AT seguido de 4 dígitos">AT seguido de 4 dígitos</p>
           </div>
         </div>
 
-        <div class="ruta campo" id="field-wrap-r6" data-r="r6">
-          <div>
-            <span class="etq">Origen</span>
-            <div class="origen"><b>TLC</b>Toluca</div>
+        <div class="ruta">
+          <div class="campo" id="field-wrap-t1orig">
+            <label for="inp-t1orig">Origen (IATA) <span class="rtag">R13</span></label>
+            <div class="caja"><input id="inp-t1orig" placeholder="TLC" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
+            <p class="ayuda" data-hint="El tramo 1 sale de Toluca: TLC">El tramo 1 sale de Toluca: TLC</p>
           </div>
           <div class="flecha">→</div>
-          <div>
-            <label for="inp-r6" class="etq">Destino (IATA) <span class="rtag">R6</span></label>
-            <div class="caja"><input id="inp-r6" maxlength="3" placeholder="CUN" spellcheck="false"><span class="marca"></span></div>
+          <div class="campo" id="field-wrap-t1dest">
+            <label for="inp-t1dest">Destino (IATA) <span class="rtag">R6</span></label>
+            <div class="caja"><input id="inp-t1dest" placeholder="CUN" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
+            <p class="ayuda" data-hint="3 letras, p. ej. MEX, CUN, GDL">3 letras, p. ej. MEX, CUN, GDL</p>
           </div>
-          <p class="ayuda" data-hint="3 letras, p. ej. MEX, CUN, GDL">3 letras, p. ej. MEX, CUN, GDL</p>
         </div>
 
         <div class="fila tres">
-          <div class="campo" id="field-wrap-r7" data-r="r7">
-            <label for="inp-r7">Fecha <span class="rtag">R7</span></label>
-            <div class="caja"><input id="inp-r7" maxlength="10" placeholder="dd/mm/aaaa" inputmode="numeric"><span class="marca"></span></div>
+          <div class="campo" id="field-wrap-t1fecha">
+            <label for="inp-t1fecha">Fecha <span class="rtag">R7</span></label>
+            <div class="caja"><input id="inp-t1fecha" placeholder="dd/mm/aaaa" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
             <p class="ayuda" data-hint="dd/mm/aaaa">dd/mm/aaaa</p>
           </div>
-          <div class="campo" id="field-wrap-r8" data-r="r8">
-            <label for="inp-r8">Salida <span class="rtag">R8</span></label>
-            <div class="caja"><input id="inp-r8" maxlength="5" placeholder="hh:mm" inputmode="numeric"><span class="marca"></span></div>
+          <div class="campo" id="field-wrap-t1sal">
+            <label for="inp-t1sal">Salida <span class="rtag">R8</span></label>
+            <div class="caja"><input id="inp-t1sal" placeholder="hh:mm" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
             <p class="ayuda" data-hint="Formato 24 h">Formato 24 h</p>
           </div>
-          <div class="campo" id="field-wrap-r9" data-r="r9">
-            <label for="inp-r9">Abordaje <span class="rtag">R9</span></label>
-            <div class="caja"><input id="inp-r9" maxlength="5" placeholder="hh:mm" inputmode="numeric"><span class="marca"></span></div>
+          <div class="campo" id="field-wrap-t1abo">
+            <label for="inp-t1abo">Abordaje <span class="rtag">R9 · R14</span></label>
+            <div class="caja"><input id="inp-t1abo" placeholder="hh:mm" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
             <p class="ayuda" data-hint="Antes de la salida">Antes de la salida</p>
           </div>
         </div>
 
         <div class="fila dos">
-          <div class="campo" id="field-wrap-r10" data-r="r10">
-            <label for="inp-r10">Puerta <span class="rtag">R10</span></label>
-            <div class="caja"><input id="inp-r10" maxlength="3" placeholder="A12" spellcheck="false"><span class="marca"></span></div>
+          <div class="campo" id="field-wrap-t1puerta">
+            <label for="inp-t1puerta">Puerta <span class="rtag">R10</span></label>
+            <div class="caja"><input id="inp-t1puerta" placeholder="A12" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
             <p class="ayuda" data-hint="A o B y 1–2 dígitos">A o B y 1–2 dígitos</p>
           </div>
-          <div class="campo" id="field-wrap-r11" data-r="r11">
-            <label for="inp-r11">Asiento <span class="rtag">R11</span></label>
-            <div class="caja"><input id="inp-r11" maxlength="3" placeholder="14C" spellcheck="false"><span class="marca"></span></div>
+          <div class="campo" id="field-wrap-t1asiento">
+            <label for="inp-t1asiento">Asiento <span class="rtag">R11</span></label>
+            <div class="caja"><input id="inp-t1asiento" placeholder="14C" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
             <p class="ayuda" data-hint="Fila 1–35 y letra A–F">Fila 1–35 y letra A–F</p>
           </div>
         </div>
       </fieldset>
 
       <fieldset>
-        <legend><em>4.</em>Grupo de abordaje <small>R12</small></legend>
+        <legend><em>4.</em>Escala y Tramo 2 <small>solo si es CON ESCALA</small></legend>
+        <p class="nota">Si el vuelo es DIRECTO, deja vacía esta sección.</p>
         <div class="fila">
-          <div class="campo grupo-campo" id="field-wrap-r12" data-r="r12">
-            <label for="inp-r12">Grupo <span class="rtag">R12</span></label>
-            <div class="caja"><input id="inp-r12" maxlength="1" placeholder="1–5" inputmode="numeric"><span class="marca"></span></div>
+          <div class="campo" id="field-wrap-escala">
+            <label for="inp-escala">Aeropuerto de escala (IATA) <span class="rtag">R6</span></label>
+            <div class="caja"><input id="inp-escala" placeholder="GDL" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
+            <p class="ayuda" data-hint="Solo si es CON ESCALA; vacío si es DIRECTO">Solo si es CON ESCALA; vacío si es DIRECTO</p>
+          </div>
+        </div>
+        <div class="fila dos">
+          <div class="campo" id="field-wrap-t2num">
+            <label for="inp-t2num">Número de tramo <span class="rtag">R15</span></label>
+            <div class="caja"><input id="inp-t2num" placeholder="1 o 2" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
+            <p class="ayuda" data-hint="Un dígito: 1 o 2">Un dígito: 1 o 2</p>
+          </div>
+          <div class="campo" id="field-wrap-t2vuelo">
+            <label for="inp-t2vuelo">Número de vuelo <span class="rtag">R5</span></label>
+            <div class="caja"><input id="inp-t2vuelo" placeholder="AT1205" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
+            <p class="ayuda" data-hint="AT seguido de 4 dígitos">AT seguido de 4 dígitos</p>
+          </div>
+        </div>
+
+        <div class="ruta">
+          <div class="campo" id="field-wrap-t2orig">
+            <label for="inp-t2orig">Origen (IATA) <span class="rtag">R6</span></label>
+            <div class="caja"><input id="inp-t2orig" placeholder="GDL" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
+            <p class="ayuda" data-hint="Normalmente, el aeropuerto de escala">Normalmente, el aeropuerto de escala</p>
+          </div>
+          <div class="flecha">→</div>
+          <div class="campo" id="field-wrap-t2dest">
+            <label for="inp-t2dest">Destino (IATA) <span class="rtag">R6</span></label>
+            <div class="caja"><input id="inp-t2dest" placeholder="CUN" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
+            <p class="ayuda" data-hint="3 letras, p. ej. MEX, CUN, GDL">3 letras, p. ej. MEX, CUN, GDL</p>
+          </div>
+        </div>
+
+        <div class="fila tres">
+          <div class="campo" id="field-wrap-t2fecha">
+            <label for="inp-t2fecha">Fecha <span class="rtag">R7</span></label>
+            <div class="caja"><input id="inp-t2fecha" placeholder="dd/mm/aaaa" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
+            <p class="ayuda" data-hint="dd/mm/aaaa">dd/mm/aaaa</p>
+          </div>
+          <div class="campo" id="field-wrap-t2sal">
+            <label for="inp-t2sal">Salida <span class="rtag">R8</span></label>
+            <div class="caja"><input id="inp-t2sal" placeholder="hh:mm" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
+            <p class="ayuda" data-hint="Formato 24 h">Formato 24 h</p>
+          </div>
+          <div class="campo" id="field-wrap-t2abo">
+            <label for="inp-t2abo">Abordaje <span class="rtag">R9 · R14</span></label>
+            <div class="caja"><input id="inp-t2abo" placeholder="hh:mm" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
+            <p class="ayuda" data-hint="Antes de la salida">Antes de la salida</p>
+          </div>
+        </div>
+
+        <div class="fila dos">
+          <div class="campo" id="field-wrap-t2puerta">
+            <label for="inp-t2puerta">Puerta <span class="rtag">R10</span></label>
+            <div class="caja"><input id="inp-t2puerta" placeholder="A12" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
+            <p class="ayuda" data-hint="A o B y 1–2 dígitos">A o B y 1–2 dígitos</p>
+          </div>
+          <div class="campo" id="field-wrap-t2asiento">
+            <label for="inp-t2asiento">Asiento <span class="rtag">R11</span></label>
+            <div class="caja"><input id="inp-t2asiento" placeholder="14C" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
+            <p class="ayuda" data-hint="Fila 1–35 y letra A–F">Fila 1–35 y letra A–F</p>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend><em>5.</em>Grupo de abordaje <small>R12</small></legend>
+        <div class="fila">
+          <div class="campo grupo-campo" id="field-wrap-grupo">
+            <label for="inp-grupo">Grupo <span class="rtag">R12</span></label>
+            <div class="caja"><input id="inp-grupo" placeholder="1–5" spellcheck="false" autocapitalize="off" autocorrect="off"><span class="marca"></span></div>
             <p class="ayuda" data-hint="Un dígito del 1 al 5">Un dígito del 1 al 5</p>
           </div>
         </div>
@@ -139,13 +210,16 @@
 
       <div class="acciones">
         <div class="progreso">
-          <b id="valid-rules-count">1</b> de 14 reglas cumplidas
+          <b id="valid-rules-count">0</b> de <span id="total-reglas">15</span> reglas léxicas cumplidas
           <div class="cuadritos" id="cuadritos"></div>
         </div>
         <div class="botones">
           <button class="btn" id="btn-clear" type="button">Limpiar</button>
-          <button class="btn principal" id="btn-generate" type="button">Generar pase</button>
+          <button class="btn principal" id="btn-lexico" type="button"><span class="paso">1</span>Validar léxico</button>
+          <button class="btn principal" id="btn-sintactico" type="button" disabled><span class="paso">2</span>Validar sintáctico</button>
+          <button class="btn principal" id="btn-generate" type="button" disabled><span class="paso">3</span>Generar pase</button>
         </div>
+        <p class="estado-flujo" id="estado-flujo" aria-live="polite">Llena los campos y dale a <b>Validar léxico</b>.</p>
       </div>
     </form>
 
@@ -160,33 +234,54 @@
         <div class="boleto-cuerpo">
           <div class="rejilla cuatro">
             <div class="dato"><small>Reservación</small><div id="pass-pnr" class="vacio">——</div></div>
-            <div class="dato"><small>Clase</small><div id="pass-class" class="vacio">——</div></div>
-            <div class="dato"><small>Modalidad</small><div id="pass-type" class="vacio">——</div></div>
-            <div class="dato"><small>Grupo</small><div id="pass-group" class="vacio">—</div></div>
+            <div class="dato"><small>Clase</small><div id="pass-clase" class="vacio">——</div></div>
+            <div class="dato"><small>Tipo de vuelo</small><div id="pass-tipo" class="vacio">——</div></div>
+            <div class="dato"><small>Grupo</small><div id="pass-grupo" class="vacio">—</div></div>
           </div>
 
-          <div class="dato pasajero"><small>Pasajero</small><div id="pass-passenger" class="vacio">——————</div></div>
+          <div class="dato pasajero"><small>Pasajero</small><div id="pass-pax" class="vacio">——————</div></div>
 
-          <div class="tramo-tit">TRAMO 1 · VUELO <b id="pass-flight">——</b></div>
-          <div class="trayecto">
-            <div><div class="iata">TLC</div><div class="ciudad">Toluca</div></div>
-            <div class="medio"><span class="avion">✈</span><span id="pass-mode">———</span></div>
-            <div style="text-align:right"><div class="iata vacio" id="pass-dest">———</div><div class="ciudad" id="pass-dest-sub">Destino</div></div>
+          <div class="tramo-boleto" id="pass-tramo-t1">
+            <div class="tramo-tit">TRAMO <b id="pass-t1num">—</b> · VUELO <b id="pass-t1vuelo">——</b></div>
+            <div class="trayecto">
+              <div><div class="iata vacio" id="pass-t1orig">———</div><div class="ciudad" id="pass-t1orig-sub">Origen</div></div>
+              <div class="medio"><span class="avion">✈</span><span class="pass-modo">———</span></div>
+              <div style="text-align:right"><div class="iata vacio" id="pass-t1dest">———</div><div class="ciudad" id="pass-t1dest-sub">Destino</div></div>
+            </div>
+            <div class="rejilla cinco">
+              <div class="dato"><small>Fecha</small><div id="pass-t1fecha" class="vacio">——</div></div>
+              <div class="dato"><small>Salida</small><div id="pass-t1sal" class="vacio">——</div></div>
+              <div class="dato"><small>Abordaje</small><div id="pass-t1abo" class="vacio">——</div></div>
+              <div class="dato"><small>Puerta</small><div id="pass-t1puerta" class="vacio">——</div></div>
+              <div class="dato"><small>Asiento</small><div id="pass-t1asiento" class="vacio">——</div></div>
+            </div>
           </div>
 
-          <div class="rejilla cinco">
-            <div class="dato"><small>Fecha</small><div id="pass-date" class="vacio">——</div></div>
-            <div class="dato"><small>Salida</small><div id="pass-dep" class="vacio">——</div></div>
-            <div class="dato"><small>Abordaje</small><div id="pass-board" class="vacio">——</div></div>
-            <div class="dato"><small>Puerta</small><div id="pass-gate" class="vacio">——</div></div>
-            <div class="dato"><small>Asiento</small><div id="pass-seat" class="vacio">——</div></div>
+          <div id="pass-bloque-escala" hidden>
+            <div class="escala-boleto">ESCALA: <b id="pass-escala">———</b> <span id="pass-escala-sub"></span></div>
+
+            <div class="tramo-boleto" id="pass-tramo-t2">
+              <div class="tramo-tit">TRAMO <b id="pass-t2num">—</b> · VUELO <b id="pass-t2vuelo">——</b></div>
+              <div class="trayecto">
+                <div><div class="iata vacio" id="pass-t2orig">———</div><div class="ciudad" id="pass-t2orig-sub">Origen</div></div>
+                <div class="medio"><span class="avion">✈</span><span class="pass-modo">———</span></div>
+                <div style="text-align:right"><div class="iata vacio" id="pass-t2dest">———</div><div class="ciudad" id="pass-t2dest-sub">Destino</div></div>
+              </div>
+              <div class="rejilla cinco">
+                <div class="dato"><small>Fecha</small><div id="pass-t2fecha" class="vacio">——</div></div>
+                <div class="dato"><small>Salida</small><div id="pass-t2sal" class="vacio">——</div></div>
+                <div class="dato"><small>Abordaje</small><div id="pass-t2abo" class="vacio">——</div></div>
+                <div class="dato"><small>Puerta</small><div id="pass-t2puerta" class="vacio">——</div></div>
+                <div class="dato"><small>Asiento</small><div id="pass-t2asiento" class="vacio">——</div></div>
+              </div>
+            </div>
           </div>
         </div>
 
         <div class="corte"><i></i><i></i></div>
 
         <div class="talon">
-          <div class="sin-codigo" id="barcode-placeholder">Sin código todavía. Llena todo y dale a <b>Generar pase</b>.</div>
+          <div class="sin-codigo" id="barcode-placeholder">Sin código todavía. Valida lo léxico, luego lo sintáctico y dale a <b>Generar pase</b>.</div>
           <div class="codigo" id="barcode-container" hidden>
             <div id="barcode-svg"></div>
             <p id="barcode-legend"></p>
@@ -197,14 +292,24 @@
       </div>
 
       <details class="reglas" open>
-        <summary>Reglas léxicas <span id="accordion-counter">1/14</span></summary>
+        <summary>Reglas léxicas <span id="accordion-counter">0/15</span></summary>
         <ol id="lista-reglas"></ol>
+      </details>
+
+      <details class="reglas" id="panel-sintactico" open>
+        <summary>Reglas sintácticas <span id="contador-sintactico">pendiente</span></summary>
+        <p class="nota" id="nota-sintactico">Se revisan al dar clic en <b>Validar sintáctico</b> (primero debe pasar lo léxico).</p>
+        <ol id="lista-sintactico"></ol>
+        <div id="secuencia-wrap" hidden>
+          <p class="nota">Secuencia analizada (etiqueta → : → dato):</p>
+          <pre class="secuencia" id="secuencia"></pre>
+        </div>
       </details>
     </aside>
   </div>
 </main>
 
-<footer>AeroToluca · validador léxico de pases · origen fijo: Toluca (TLC)</footer>
+<footer>AeroToluca · validador léxico y sintáctico de pases · origen del tramo 1: Toluca (TLC)</footer>
 
 <script src="app.js"></script>
 </body>
