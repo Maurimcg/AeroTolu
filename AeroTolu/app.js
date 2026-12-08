@@ -2,7 +2,11 @@
   "use strict";
 
   /* =========================================================
-     1. REGLAS LÉXICAS
+     1. FORMATO DE LOS DATOS (R1–R15)
+     Estas reglas dicen si el dato está BIEN ESCRITO (longitud,
+     mayúsculas, rangos, que la fecha exista, etc.). Es parte de la
+     validación SINTÁCTICA: el léxico solo revisa el TIPO del dato
+     (Cadena, Entero, Fecha u Hora) y la sintaxis es la que corrige.
      Cada revisión recibe el texto TAL CUAL lo escribió el usuario
      (sin pasar a mayúsculas ni quitar caracteres) y regresa:
        { ok: true }                     -> cumple
@@ -112,7 +116,7 @@
       return v === "TLC" ? OK : no("El origen debe ser TLC");
     },
     r14(sal, abo) {
-      if (!RE.hora.test(sal) || !RE.hora.test(abo)) return no("Faltan las horas");
+      if (!RE.hora.test(sal) || !RE.hora.test(abo)) return no("Corrige primero el formato de las horas");
       if (minutos(abo) < minutos(sal)) return OK;
       return no("El abordaje tiene que ser antes de la salida (" + sal + ")");
     },
@@ -123,7 +127,7 @@
   CHK.r8 = CHK.hora;
   CHK.r9 = CHK.hora;
 
-  const REGLAS = [
+  const REGLAS_FMT = [
     { id: "r1",  desc: "Código de reservación (6 alfanuméricos)" },
     { id: "r2",  desc: "Pasajero (APELLIDO/NOMBRE en mayúsculas)" },
     { id: "r3",  desc: "Clase (Turista | Premier | Primera)" },
@@ -141,32 +145,33 @@
     { id: "r15", desc: "Número de tramo (1 o 2)" }
   ];
 
-  // Qué regla revisa cada campo. Los campos "opcional" (Escala y Tramo 2)
-  // solo se revisan si tienen algo escrito; si deben estar o no lo decide
-  // la validación sintáctica (reglas 6 y 7).
+  // De qué TIPO es cada campo (lo revisa el léxico) y qué regla de formato
+  // lo revisa después (lo revisa el sintáctico). Los campos "opcional"
+  // (Escala y Tramo 2) solo se revisan si tienen algo escrito; si deben
+  // estar o no lo decide la validación sintáctica (S6 y S7).
   function camposTramo(p, opcional) {
     const T = p === "t1" ? "Tramo 1" : "Tramo 2";
     return [
-      { id: p + "num",     regla: "r15", nombre: T + " · número",  opcional },
-      { id: p + "vuelo",   regla: "r5",  nombre: T + " · vuelo",   opcional },
-      { id: p + "orig",    regla: p === "t1" ? "r13" : "r6", nombre: T + " · origen", opcional },
-      { id: p + "dest",    regla: "r6",  nombre: T + " · destino", opcional },
-      { id: p + "fecha",   regla: "r7",  nombre: T + " · fecha",   opcional },
-      { id: p + "sal",     regla: "r8",  nombre: T + " · salida",  opcional },
-      { id: p + "abo",     regla: "r9",  nombre: T + " · abordaje", opcional },
-      { id: p + "puerta",  regla: "r10", nombre: T + " · puerta",  opcional },
-      { id: p + "asiento", regla: "r11", nombre: T + " · asiento", opcional }
+      { id: p + "num",     tipo: "entero", regla: "r15", nombre: T + " · número",  opcional },
+      { id: p + "vuelo",   tipo: "cadena", regla: "r5",  nombre: T + " · vuelo",   opcional },
+      { id: p + "orig",    tipo: "cadena", regla: p === "t1" ? "r13" : "r6", nombre: T + " · origen", opcional },
+      { id: p + "dest",    tipo: "cadena", regla: "r6",  nombre: T + " · destino", opcional },
+      { id: p + "fecha",   tipo: "fecha",  regla: "r7",  nombre: T + " · fecha",   opcional },
+      { id: p + "sal",     tipo: "hora",   regla: "r8",  nombre: T + " · salida",  opcional },
+      { id: p + "abo",     tipo: "hora",   regla: "r9",  nombre: T + " · abordaje", opcional },
+      { id: p + "puerta",  tipo: "cadena", regla: "r10", nombre: T + " · puerta",  opcional },
+      { id: p + "asiento", tipo: "cadena", regla: "r11", nombre: T + " · asiento", opcional }
     ];
   }
   const CAMPOS = [
-    { id: "pnr",   regla: "r1", nombre: "Reservación" },
-    { id: "pax",   regla: "r2", nombre: "Pasajero" },
-    { id: "clase", regla: "r3", nombre: "Clase" },
-    { id: "tipo",  regla: "r4", nombre: "Tipo de vuelo" },
+    { id: "pnr",   tipo: "cadena", regla: "r1", nombre: "Reservación" },
+    { id: "pax",   tipo: "cadena", regla: "r2", nombre: "Pasajero" },
+    { id: "clase", tipo: "cadena", regla: "r3", nombre: "Clase" },
+    { id: "tipo",  tipo: "cadena", regla: "r4", nombre: "Tipo de vuelo" },
     ...camposTramo("t1", false),
-    { id: "escala", regla: "r6", nombre: "Escala", opcional: true },
+    { id: "escala", tipo: "cadena", regla: "r6", nombre: "Escala", opcional: true },
     ...camposTramo("t2", true),
-    { id: "grupo", regla: "r12", nombre: "Grupo" }
+    { id: "grupo", tipo: "entero", regla: "r12", nombre: "Grupo" }
   ];
   // R14 compara dos campos del mismo tramo
   const CRUCES = [
@@ -174,10 +179,10 @@
     { id: "t2r14", sal: "t2sal", abo: "t2abo", nombre: "Tramo 2", opcional: true }
   ];
 
-  function validarLexico(s) {
+  function validarFormato(s) {
     const campos = {};
     const reglas = {};
-    REGLAS.forEach(r => { reglas[r.id] = { fallas: [] }; });
+    REGLAS_FMT.forEach(r => { reglas[r.id] = { fallas: [] }; });
 
     CAMPOS.forEach(c => {
       const v = s[c.id];
@@ -189,9 +194,113 @@
 
     CRUCES.forEach(x => {
       if (x.opcional && s[x.sal] === "" && s[x.abo] === "") { campos[x.id] = { ok: true, omitido: true }; return; }
+      // si una hora está mal escrita ya lo avisan R8/R9; R14 solo compara horas bien escritas
+      if (!RE.hora.test(s[x.sal]) || !RE.hora.test(s[x.abo])) { campos[x.id] = { ok: true, omitido: true }; return; }
       const res = CHK.r14(s[x.sal], s[x.abo]);
       campos[x.id] = res;
       if (!res.ok) reglas.r14.fallas.push({ campo: x.id, msg: x.nombre + ": " + res.msg });
+    });
+
+    let ok = true;
+    REGLAS_FMT.forEach(r => {
+      const g = reglas[r.id];
+      g.ok = g.fallas.length === 0;
+      g.msg = g.fallas.map(f => f.msg).join(" · ");
+      if (!g.ok) ok = false;
+    });
+    return { campos, reglas, ok };
+  }
+
+  /* =========================================================
+     1b. REGLAS LÉXICAS (solo TIPO de dato) — AUTÓMATAS FINITOS
+     El léxico reconoce el "token": ¿lo escrito es una Cadena, un
+     Entero, una Fecha o una Hora? NO juzga si el dato es correcto
+     (longitud, mayúsculas, rangos...): eso lo corrige el sintáctico.
+     Cada tipo es un AFD  M = (Q, Σ, δ, q0, F)  que se recorre
+     carácter por carácter. Si un símbolo no tiene transición, el
+     autómata cae al estado de error (rechaza).
+       Cadena -> (cualquier carácter)+
+       Entero -> dígito+
+       Fecha  -> dígito+ / dígito+ / dígito+
+       Hora   -> dígito+ : dígito+
+     ========================================================= */
+
+  const AFD = {
+    cadena: { nombre: "Cadena", inicial: "q0", aceptacion: ["q1"],
+      trans: { q0: { cualquiera: "q1" }, q1: { cualquiera: "q1" } } },
+    entero: { nombre: "Entero", inicial: "q0", aceptacion: ["q1"],
+      trans: { q0: { "dígito": "q1" }, q1: { "dígito": "q1" } } },
+    fecha: { nombre: "Fecha", inicial: "q0", aceptacion: ["q5"],
+      trans: {
+        q0: { "dígito": "q1" }, q1: { "dígito": "q1", "/": "q2" },
+        q2: { "dígito": "q3" }, q3: { "dígito": "q3", "/": "q4" },
+        q4: { "dígito": "q5" }, q5: { "dígito": "q5" }
+      } },
+    hora: { nombre: "Hora", inicial: "q0", aceptacion: ["q3"],
+      trans: {
+        q0: { "dígito": "q1" }, q1: { "dígito": "q1", ":": "q2" },
+        q2: { "dígito": "q3" }, q3: { "dígito": "q3" }
+      } }
+  };
+
+  function coincide(simbolo, ch) {
+    if (simbolo === "cualquiera") return true;
+    if (simbolo === "dígito") return ch >= "0" && ch <= "9";
+    return ch === simbolo;
+  }
+  const NOMBRE_SIMBOLO = { cualquiera: "cualquier carácter", "dígito": "un dígito", "/": "“/”", ":": "“:”" };
+
+  // Recorre el autómata. Devuelve { ok, camino:[estados], pos, ch, esperado:[símbolos] }
+  function correrAFD(afd, texto) {
+    let q = afd.inicial;
+    const camino = [q];
+    const chars = Array.from(texto);
+    for (let i = 0; i < chars.length; i++) {
+      const t = afd.trans[q] || {};
+      const sim = Object.keys(t).find(k => coincide(k, chars[i]));
+      if (!sim) return { ok: false, camino, pos: i + 1, ch: chars[i], esperado: Object.keys(t) };
+      q = t[sim];
+      camino.push(q);
+    }
+    return { ok: afd.aceptacion.includes(q), camino, pos: null, esperado: Object.keys(afd.trans[q] || {}) };
+  }
+
+  const VACIO = "Campo vacío: escribe un dato";
+  const lista = a => a.map(x => NOMBRE_SIMBOLO[x]).join(" o ");
+  function tokenDe(tipo) {
+    const afd = AFD[tipo];
+    const art = tipo === "entero" ? "un " : "una ";   // una Cadena, un Entero, una Fecha, una Hora
+    return function (v) {
+      if (v === "") return no(VACIO);
+      const r = correrAFD(afd, v);
+      if (r.ok) return { ok: true, camino: r.camino };
+      if (r.pos !== null) return no("No es " + art + afd.nombre + ": en la posición " + r.pos + " se encontró “" + r.ch + "” y se esperaba " + lista(r.esperado));
+      return no("No es " + art + afd.nombre + ": termina antes de tiempo, se esperaba " + lista(r.esperado));
+    };
+  }
+  const TOKEN = { cadena: tokenDe("cadena"), entero: tokenDe("entero"), fecha: tokenDe("fecha"), hora: tokenDe("hora") };
+
+  const REGLAS = [
+    { id: "l1", tipo: "cadena", desc: "AFD Cadena: cualquier texto (reservación, pasajero, clase, tipo de vuelo, vuelo, aeropuertos, puerta y asiento)" },
+    { id: "l2", tipo: "entero", desc: "AFD Entero: solo dígitos (número de tramo y grupo de abordaje)" },
+    { id: "l3", tipo: "fecha",  desc: "AFD Fecha: números separados por / (fecha de cada tramo)" },
+    { id: "l4", tipo: "hora",   desc: "AFD Hora: números separados por : (salida y abordaje)" }
+  ];
+  const NOMBRE_TIPO = { cadena: "Cadena", entero: "Entero", fecha: "Fecha", hora: "Hora" };
+  const REGLA_DE_TIPO = {};
+  REGLAS.forEach(r => { REGLA_DE_TIPO[r.tipo] = r.id; });
+
+  function validarLexico(s) {
+    const campos = {};
+    const reglas = {};
+    REGLAS.forEach(r => { reglas[r.id] = { fallas: [] }; });
+
+    CAMPOS.forEach(c => {
+      const v = s[c.id];
+      if (c.opcional && v === "") { campos[c.id] = { ok: true, omitido: true }; return; }
+      const res = TOKEN[c.tipo](v);
+      campos[c.id] = res;
+      if (!res.ok) reglas[REGLA_DE_TIPO[c.tipo]].fallas.push({ campo: c.id, msg: c.nombre + ": " + res.msg });
     });
 
     let ok = true;
@@ -206,9 +315,9 @@
 
   /* =========================================================
      2. REGLAS SINTÁCTICAS
-     Con los datos se arma la secuencia del pase
-     (Etiqueta → : → Dato) y sobre esa secuencia se revisan
-     las 12 reglas sintácticas del documento.
+     Aquí se corrige todo: primero el formato de cada dato (R1–R15)
+     y luego, con los datos armados en la secuencia del pase
+     (Etiqueta → : → Dato), las 12 reglas de estructura (S1–S12).
      ========================================================= */
 
   const ORDEN_TRAMO = ["VUELO", "ORIGEN", "-", "DESTINO", "FECHA", "SALIDA", "ABORDAJE", "PUERTA", "ASIENTO"];
@@ -217,35 +326,38 @@
   function construirSecuencia(s) {
     const t = [];
     const etiqueta = (etq, grupo) => t.push({ etq, grupo: grupo || "", texto: etq });
-    const dato = (etq, valor, grupo) => t.push({ etq, valor, grupo: grupo || "", dato: true, texto: etq + ": " + valor });
+    const dato = (etq, valor, grupo, campo) => t.push({ etq, valor, grupo: grupo || "", campo, dato: true, texto: etq + ": " + valor });
 
     etiqueta("[logo] AeroToluca");
     etiqueta("PASE DE ABORDAR");
-    dato("RESERVACIÓN", s.pnr);
-    dato("PASAJERO", s.pax);
-    dato("CLASE", s.clase);
-    dato("TIPO DE VUELO", s.tipo);
+    dato("RESERVACIÓN", s.pnr, "", "pnr");
+    dato("PASAJERO", s.pax, "", "pax");
+    dato("CLASE", s.clase, "", "clase");
+    dato("TIPO DE VUELO", s.tipo, "", "tipo");
 
     function tramo(p) {
-      if (s[p + "num"] !== "") t.push({ etq: "TRAMO", valor: s[p + "num"], grupo: p, texto: "TRAMO " + s[p + "num"] });
+      if (s[p + "num"] !== "") t.push({ etq: "TRAMO", valor: s[p + "num"], grupo: p, campo: p + "num", texto: "TRAMO " + s[p + "num"] });
       ORDEN_TRAMO.forEach(e => {
         if (e === "-") {
           if (s[p + "orig"] !== "" && s[p + "dest"] !== "") t.push({ etq: "-", grupo: p, texto: "-" });
           return;
         }
         const v = s[p + CAMPO_TRAMO[e]];
-        if (v !== "") dato(e, v, p);
+        if (v !== "") dato(e, v, p, p + CAMPO_TRAMO[e]);
       });
     }
     tramo("t1");
-    if (s.escala !== "") dato("ESCALA", s.escala);
+    if (s.escala !== "") dato("ESCALA", s.escala, "", "escala");
     tramo("t2");
 
-    dato("GRUPO", s.grupo);
+    dato("GRUPO", s.grupo, "", "grupo");
     etiqueta("CÓDIGO DE BARRAS");
     return t;
   }
 
+  const REGLAS_GR = [
+    { id: "g1", desc: "La lista de tokens pertenece al lenguaje de la gramática G (parser descendente recursivo)" }
+  ];
   const REGLAS_SIN = [
     { id: "s1",  desc: "Orden: Aerolínea → PASE DE ABORDAR → Reservación → Pasajero → Clase → Tipo de vuelo → Tramo(s) → Grupo → Código de barras" },
     { id: "s2",  desc: "Cada dato precedido por su etiqueta y : (Etiqueta → : → Dato)" },
@@ -378,11 +490,300 @@
     const iB = pos("CÓDIGO DE BARRAS");
     res.s12 = (iB === t.length - 1 && iB > iG) ? OK : no("El CÓDIGO DE BARRAS debe ir al final, después del GRUPO");
 
-    return { reglas: res, secuencia: t, ok: REGLAS_SIN.every(r => res[r.id].ok) };
+    const formato = validarFormato(s);
+    const tokens = construirTokens(s, t);
+    const gramatica = analizarGramatica(tokens);
+    const errores = juntarErrores(s, t, tokens, tramos, formato, res, gramatica);
+    return {
+      formato, reglas: res, secuencia: t, tokens, gramatica, errores,
+      ok: formato.ok && REGLAS_SIN.every(r => res[r.id].ok) && gramatica.ok
+    };
+  }
+
+  /* ---------------------------------------------------------
+     Salida del sintáctico: lista de errores. Cada error dice en qué
+     elemento (lexema y token, con su renglón y columna) se encontró
+     el problema y qué se esperaba en su lugar.
+     --------------------------------------------------------- */
+  const ESPERADO = {
+    r1:  "6 caracteres: letras mayúsculas A–Z o dígitos (ej. K7TQ2M)",
+    r2:  "APELLIDO/NOMBRE en mayúsculas y sin acentos (ej. GONZALEZ/CHARBEL)",
+    r3:  "Turista, Premier o Primera",
+    r4:  "DIRECTO o CON ESCALA",
+    r5:  "AT seguido de 4 dígitos (ej. AT1205)",
+    r6:  "3 letras mayúsculas de un aeropuerto distinto de TLC (ej. CUN)",
+    r7:  "una fecha que exista, con formato dd/mm/aaaa (ej. 23/10/2026)",
+    r8:  "una hora de 24 h con formato hh:mm (ej. 07:45)",
+    r9:  "una hora de 24 h con formato hh:mm (ej. 07:45)",
+    r10: "A o B seguida de 1 o 2 dígitos (ej. A12)",
+    r11: "fila del 1 al 35 y letra de la A a la F (ej. 14C)",
+    r12: "un dígito del 1 al 5",
+    r13: "TLC",
+    r14: "una hora de abordaje anterior a la hora de salida",
+    r15: "1 o 2"
+  };
+
+  function juntarErrores(s, t, tokens, tramos, formato, res, gramatica) {
+    const errores = [];
+    const tokDe = x => (x && x.tok !== undefined ? tokens[x.tok] : null);
+    const valDe = x => (x && x.valTok !== undefined ? tokens[x.valTok] : null);
+    const despues = i => t[i + 1] || null;           // elemento que sigue en la secuencia
+    const agregar = (tok, esperado, regla, detalle, lexema) =>
+      errores.push({ tok, lexema: lexema !== undefined ? lexema : (tok ? tok.lexema : ""), esperado, regla, detalle: detalle || "" });
+
+    // a) formato de cada dato (R1–R15): el elemento es lo que se escribió en el campo
+    CAMPOS.forEach(c => {
+      const r = formato.campos[c.id];
+      if (!r || r.ok) return;
+      const item = t.find(x => x.campo === c.id);
+      agregar(valDe(item), ESPERADO[c.regla], c.regla.toUpperCase(), r.msg, s[c.id]);
+    });
+    CRUCES.forEach(x => {
+      const r = formato.campos[x.id];
+      if (!r || r.ok) return;
+      const item = t.find(y => y.campo === x.abo);
+      agregar(valDe(item), ESPERADO.r14 + " (" + s[x.sal] + ")", "R14", r.msg, s[x.abo]);
+    });
+
+    // b) estructura del pase (S1–S12)
+    const mapeadas = new Set();
+    tramos.forEach((tr, n) => {
+      const cab = tr.toks[0];
+      if (cab.etq !== "TRAMO") { agregar(tokDe(cab), "TRAMO", "S5", "Cada tramo inicia con la etiqueta TRAMO y su número"); mapeadas.add("s5"); return; }
+      if (cab.valor !== String(n + 1)) { agregar(valDe(cab), String(n + 1), "S5", "El tramo " + (n + 1) + " debe ser TRAMO " + (n + 1)); mapeadas.add("s5"); }
+      const items = tr.toks.slice(1);
+      const tiene = e => items.some(x => x.etq === e);
+      let i = 0;
+      ORDEN_TRAMO.forEach(e => {
+        if (items[i] && items[i].etq === e) { i++; return; }
+        if (e === "-" && (!tiene("ORIGEN") || !tiene("DESTINO"))) return;
+        const donde = items[i] || despues(tr.fin);
+        agregar(tokDe(donde), e === "-" ? "-" : e + ":", "S5", "Falta " + (e === "-" ? "el guion entre origen y destino" : e) + " en el TRAMO " + cab.valor);
+        mapeadas.add("s5");
+      });
+    });
+    const iEsc = t.findIndex(x => x.etq === "ESCALA");
+    if (!res.s6.ok && !res.s6.na) {
+      const extra = iEsc !== -1 ? t[iEsc] : (tramos[1] ? tramos[1].toks[0] : null);
+      agregar(tokDe(extra), "GRUPO:", "S6", "Un vuelo DIRECTO lleva solo el TRAMO 1; la Escala y el Tramo 2 van vacíos");
+      mapeadas.add("s6");
+    }
+    if (!res.s7.ok && !res.s7.na && tramos.length) {
+      const faltaEsc = iEsc === -1, faltaT2 = tramos.length < 2;
+      if (faltaEsc || faltaT2) {
+        const donde = faltaEsc ? despues(tramos[0].fin) : despues(iEsc);
+        const esp = faltaEsc && faltaT2 ? "ESCALA: y después TRAMO 2" : faltaEsc ? "ESCALA:" : "TRAMO";
+        agregar(tokDe(donde), esp, "S7", "Un vuelo CON ESCALA lleva TRAMO 1 → ESCALA → TRAMO 2");
+      } else {
+        agregar(tokDe(t[iEsc]), "ESCALA entre TRAMO 1 y TRAMO 2", "S7", res.s7.msg);
+      }
+      mapeadas.add("s7");
+    }
+    // S8–S10 fallan solo cuando falta algo dentro del tramo, que ya se reportó en S5
+    if (mapeadas.has("s5")) ["s8", "s9", "s10"].forEach(id => mapeadas.add(id));
+    REGLAS_SIN.forEach(r => {
+      if (!res[r.id].ok && !mapeadas.has(r.id)) agregar(null, res[r.id].msg, r.id.toUpperCase(), "");
+    });
+
+    // c) gramática G: primer token que no encaja (si no está ya reportado)
+    if (!gramatica.ok) {
+      const e = gramatica.error;
+      if (!errores.some(x => x.tok && e.tok && x.tok.n === e.tok.n)) {
+        const esp = [...new Set(e.esperado)].map(x => (x[0] === '"' ? x.slice(1, -1) : x)).join(" o ");
+        agregar(e.tok || null, esp, "G", "El parser no pudo seguir dentro de " + e.nt);
+      }
+    }
+
+    errores.sort((a, b) => (a.tok ? a.tok.n : 1e9) - (b.tok ? b.tok.n : 1e9));
+    return errores;
+  }
+
+  /* =========================================================
+     2b. TOKENS, GRAMÁTICA Y ANALIZADOR SINTÁCTICO
+     Salida del léxico: lista de tokens (PR, DOS_PUNTOS, GUION,
+     CADENA, ENTERO, FECHA, HORA). El parser descendente recursivo
+     comprueba que esa lista pertenece al lenguaje de la gramática G.
+     ========================================================= */
+
+  const PALABRAS_RESERVADAS = [
+    "AeroToluca", "PASE DE ABORDAR", "RESERVACIÓN", "PASAJERO", "CLASE", "TIPO DE VUELO",
+    "TRAMO", "VUELO", "ORIGEN", "DESTINO", "FECHA", "SALIDA", "ABORDAJE", "PUERTA", "ASIENTO",
+    "ESCALA", "GRUPO", "CÓDIGO DE BARRAS", "Turista", "Premier", "Primera", "DIRECTO", "CON ESCALA"
+  ];
+  const TIPO_ETQ = {
+    "RESERVACIÓN": "cadena", "PASAJERO": "cadena", "CLASE": "cadena", "TIPO DE VUELO": "cadena",
+    "VUELO": "cadena", "ORIGEN": "cadena", "DESTINO": "cadena", "FECHA": "fecha", "SALIDA": "hora",
+    "ABORDAJE": "hora", "PUERTA": "cadena", "ASIENTO": "cadena", "ESCALA": "cadena", "GRUPO": "entero"
+  };
+  // Frases reservadas que se escriben como varias palabras en un campo.
+  const LITERALES = { "CLASE": ["Turista", "Premier", "Primera"], "TIPO DE VUELO": ["DIRECTO", "CON ESCALA"] };
+
+  // Tabla de símbolos: { n, tipo, lexema, ren, col, camino? }.
+  // La entrada se lee de arriba hacia abajo: cada etiqueta (y los encabezados
+  // fijos) ocupa su propio renglón y el dato escrito en el campo va en el
+  // renglón siguiente. La columna es la posición (desde 1) donde empieza el
+  // lexema dentro de ese renglón; los espacios separan lexemas.
+  // Si se pasa la secuencia, a cada elemento se le anota el índice de su
+  // token de etiqueta (x.tok) y el de su primer token de dato (x.valTok).
+  function construirTokens(s, secuencia) {
+    const toks = [];
+    const lineas = [];
+    let ren = 0;
+    const renglon = texto => { ren++; lineas.push(texto); };
+    const add = (tipo, lexema, col, camino) => {
+      toks.push({ n: toks.length + 1, tipo, lexema, ren, col, camino: camino || null });
+      return toks.length - 1;
+    };
+    function palabras(texto) {
+      const out = [], re = /\S+/g;
+      let m;
+      while ((m = re.exec(texto))) out.push({ lexema: m[0], col: Array.from(texto.slice(0, m.index)).length + 1 });
+      return out;
+    }
+    function valorTok(tipoDato, lexema, etq) {
+      renglon(lexema);
+      if (LITERALES[etq] && LITERALES[etq].includes(lexema)) {
+        palabras(lexema).forEach(w => add("PR", w.lexema, w.col));
+        return;
+      }
+      const partes = tipoDato === "cadena" ? palabras(lexema) : [{ lexema, col: 1 }];
+      if (!partes.length || partes[0].lexema === "") { add("ERROR", lexema, 1, [AFD[tipoDato].inicial]); return; }
+      partes.forEach(w => {
+        const r = correrAFD(AFD[tipoDato], w.lexema);
+        add(r.ok ? AFD[tipoDato].nombre.toUpperCase() : "ERROR", w.lexema, w.col, r.camino);
+      });
+    }
+    (secuencia || construirSecuencia(s)).forEach(x => {
+      if (x.etq === "-") { renglon("-"); x.tok = add("GUION", "-", 1); return; }
+      if (x.dato) {
+        renglon(x.etq + ":");
+        x.tok = add("PR", x.etq, 1);
+        add("DOS_PUNTOS", ":", Array.from(x.etq).length + 1);
+        x.valTok = toks.length;
+        valorTok(TIPO_ETQ[x.etq], x.valor, x.etq);
+        return;
+      }
+      if (x.etq === "TRAMO") {
+        renglon("TRAMO");
+        x.tok = add("PR", "TRAMO", 1);
+        x.valTok = toks.length;
+        valorTok("entero", x.valor, "TRAMO");
+        return;
+      }
+      const etq = x.etq === "[logo] AeroToluca" ? "AeroToluca" : x.etq;
+      renglon(etq);
+      x.tok = add("PR", etq, 1);
+    });
+    toks.lineas = lineas;
+    return toks;
+  }
+
+  // G = (N, T, P, S).  <X> = no terminal, "x" = palabra reservada o símbolo, CADENA/ENTERO/FECHA/HORA = tipo de token
+  const GRAMATICA = {
+    inicial: "<PASE>",
+    producciones: {
+      "<PASE>":        [['<ENCAB>', '<RESERV>', '<PAX>', '<CLASE>', '<VUELOS>', '<GRUPO>', '<BARRAS>']],
+      "<ENCAB>":       [['"AeroToluca"', '"PASE DE ABORDAR"']],
+      "<RESERV>":      [['"RESERVACIÓN"', '":"', 'CADENA']],
+      "<PAX>":         [['"PASAJERO"', '":"', 'CADENA+']],
+      "<CLASE>":       [['"CLASE"', '":"', '<NOMBRECLASE>']],
+      "<NOMBRECLASE>": [['"Turista"'], ['"Premier"'], ['"Primera"']],
+      "<VUELOS>":      [['"TIPO DE VUELO"', '":"', '<TIPOV>']],
+      "<TIPOV>":       [['"DIRECTO"', '<TRAMO>'], ['"CON"', '"ESCALA"', '<TRAMO>', '<ESCALA>', '<TRAMO>']],
+      "<TRAMO>":       [['"TRAMO"', 'ENTERO', '<VUELO>', '<RUTA>', '<DIA>', '<SALIDA>', '<ABORDAJE>', '<PUERTA>', '<ASIENTO>']],
+      "<VUELO>":       [['"VUELO"', '":"', 'CADENA']],
+      "<RUTA>":        [['"ORIGEN"', '":"', 'CADENA', '"-"', '"DESTINO"', '":"', 'CADENA']],
+      "<DIA>":         [['"FECHA"', '":"', 'FECHA']],
+      "<SALIDA>":      [['"SALIDA"', '":"', 'HORA']],
+      "<ABORDAJE>":    [['"ABORDAJE"', '":"', 'HORA']],
+      "<PUERTA>":      [['"PUERTA"', '":"', 'CADENA']],
+      "<ASIENTO>":     [['"ASIENTO"', '":"', 'CADENA']],
+      "<ESCALA>":      [['"ESCALA"', '":"', 'CADENA']],
+      "<GRUPO>":       [['"GRUPO"', '":"', 'ENTERO']],
+      "<BARRAS>":      [['"CÓDIGO DE BARRAS"']]
+    }
+  };
+  const esNT = x => x[0] === "<";
+
+  // Conjuntos PRIMEROS (FIRST) de cada no terminal (la gramática no tiene producciones vacías)
+  const PRIMEROS = (function () {
+    const P = GRAMATICA.producciones, F = {};
+    Object.keys(P).forEach(n => { F[n] = new Set(); });
+    let cambio = true;
+    while (cambio) {
+      cambio = false;
+      Object.keys(P).forEach(n => P[n].forEach(alt => {
+        const x = alt[0];
+        (esNT(x) ? [...F[x]] : [x]).forEach(t => { if (!F[n].has(t)) { F[n].add(t); cambio = true; } });
+      }));
+    }
+    const out = {};
+    Object.keys(F).forEach(n => { out[n] = [...F[n]]; });
+    return out;
+  })();
+  const primerosDe = x => (esNT(x) ? PRIMEROS[x] : [x]);
+
+  function coincideTerm(sim, tok) {
+    if (!tok) return false;
+    if (sim[0] === '"') return ["PR", "DOS_PUNTOS", "GUION"].includes(tok.tipo) && tok.lexema === sim.slice(1, -1);
+    if (sim.endsWith("+")) return tok.tipo === sim.slice(0, -1);
+    return tok.tipo === sim;
+  }
+  const verTerm = sim => (sim[0] === '"' ? "“" + sim.slice(1, -1) + "”" : sim);
+  const verTok = tok => (tok ? "“" + tok.lexema + "” (" + tok.tipo + ")" : "el fin de la entrada");
+
+  // Analizador descendente recursivo: una función (parseNT) por no terminal
+  function analizarGramatica(tokens) {
+    let i = 0;
+    function fallo(nt, esperado) {
+      const tok = tokens[i];
+      const esp = [...new Set(esperado)].map(verTerm).join(" o ");
+      return {
+        n: i + 1, tok, nt, esperado,
+        msg: "Error sintáctico en el token #" + (i + 1) + " (dentro de " + nt + "): se esperaba " + esp + " y se encontró " + verTok(tok)
+      };
+    }
+    function parseNT(nt) {
+      const alts = GRAMATICA.producciones[nt];
+      const alt = alts.find(a => primerosDe(a[0]).some(f => coincideTerm(f, tokens[i])));
+      if (!alt) throw fallo(nt, PRIMEROS[nt]);
+      const nodo = { nt, hijos: [] };
+      alt.forEach(sim => {
+        if (esNT(sim)) { nodo.hijos.push(parseNT(sim)); return; }
+        if (sim.endsWith("+")) {
+          const tipo = sim.slice(0, -1), inicio = i, repetidos = [];
+          while (tokens[i] && tokens[i].tipo === tipo) { repetidos.push({ tok: tokens[i] }); i++; }
+          if (i === inicio) throw fallo(nt, [sim]);
+          nodo.hijos.push(...repetidos);
+          return;
+        }
+        if (!coincideTerm(sim, tokens[i])) throw fallo(nt, [sim]);
+        nodo.hijos.push({ tok: tokens[i] });
+        i++;
+      });
+      return nodo;
+    }
+    try {
+      const arbol = parseNT(GRAMATICA.inicial);
+      if (i < tokens.length) throw fallo(GRAMATICA.inicial, ["el fin de la entrada"]);
+      return { ok: true, arbol, error: null };
+    } catch (e) {
+      if (e && e.msg) return { ok: false, arbol: null, error: e };
+      throw e;
+    }
+  }
+
+  function arbolTexto(raiz) {
+    const out = [];
+    (function dibujar(n, prefijo, ultimo, esRaiz) {
+      out.push(prefijo + (esRaiz ? "" : ultimo ? "└─ " : "├─ ") + (n.nt ? n.nt : n.tok.tipo + " “" + n.tok.lexema + "”"));
+      if (n.hijos) n.hijos.forEach((h, k) => dibujar(h, prefijo + (esRaiz ? "" : ultimo ? "   " : "│  "), k === n.hijos.length - 1, false));
+    })(raiz, "", true, true);
+    return out.join("\n");
   }
 
   // Para probar desde la consola: PaseAir.validarLexico({...}), PaseAir.validarSintactico({...})
-  window.PaseAir = { validarLexico, validarSintactico, construirSecuencia, REGLAS, REGLAS_SIN, CAMPOS };
+  window.PaseAir = { validarLexico, validarFormato, validarSintactico, construirSecuencia, construirTokens, analizarGramatica, correrAFD, AFD, GRAMATICA, PRIMEROS, REGLAS, REGLAS_FMT, REGLAS_SIN, CAMPOS };
 
   /* =========================================================
      3. ESTADO
@@ -412,23 +813,21 @@
     CJS: "Cd. Juárez", CUU: "Chihuahua", AGU: "Aguascalientes", TAM: "Tampico", SLP: "San Luis Potosí",
     LAX: "Los Ángeles", IAH: "Houston", DFW: "Dallas", ORD: "Chicago", MIA: "Miami", JFK: "Nueva York"
   };
-  const MESES = ["ENE","FEB","MAR","ABR","MAY","JUN","JUL","AGO","SEP","OCT","NOV","DIC"];
 
   function crearLista(ol, reglas, prefijo) {
     reglas.forEach(r => {
       const li = document.createElement("li");
       li.id = prefijo + r.id;
-      li.innerHTML = '<code>' + r.id.toUpperCase() + '</code><span class="desc">' + r.desc +
-                     '</span><span class="puntos"></span><span class="est">pendiente</span><span class="msg"></span>';
+      li.innerHTML = '<span class="clave">' + r.id.toUpperCase() + '</span><span class="desc">' + r.desc +
+                     '</span><span class="est">pendiente</span><span class="msg"></span>';
       ol.appendChild(li);
     });
   }
   crearLista($("lista-reglas"), REGLAS, "rule-badge-");
+  crearLista($("lista-formato"), REGLAS_FMT, "fmt-badge-");
+  crearLista($("lista-gramatica"), REGLAS_GR, "gr-badge-");
   crearLista($("lista-sintactico"), REGLAS_SIN, "sin-badge-");
 
-  $("total-reglas").textContent = REGLAS.length;
-  const cuadritos = $("cuadritos");
-  for (let i = 0; i < REGLAS.length; i++) cuadritos.appendChild(document.createElement("i"));
 
   // valor de un campo o de un cruce (R14)
   function valor(id) {
@@ -458,12 +857,19 @@
   function render() {
     const lex = validarLexico(state);
 
+    // Lo léxico (tipo) se ve al escribir; el formato (R1–R15) lo corrige el
+    // sintáctico, así que solo aparece después de "Validar sintáctico".
+    const fmt = resSin ? resSin.formato : null;
     CAMPOS.forEach(c => {
       let res = lex.campos[c.id];
-      // R14 se muestra en el campo de abordaje cuando las dos horas ya son válidas
-      const cruce = CRUCES.find(x => x.abo === c.id);
-      if (cruce && res.ok && !res.omitido && !lex.campos[cruce.id].ok && RE.hora.test(state[cruce.sal])) {
-        res = lex.campos[cruce.id];
+      if (res.ok && fmt) {
+        res = fmt.campos[c.id];
+        // R14 se muestra en el campo de abordaje cuando las dos horas ya tienen buen formato
+        const cruce = CRUCES.find(x => x.abo === c.id);
+        if (cruce && res.ok && !res.omitido && !fmt.campos[cruce.id].ok &&
+            RE.hora.test(state[cruce.sal]) && RE.hora.test(state[c.id])) {
+          res = fmt.campos[cruce.id];
+        }
       }
       pintarCampo(c.id, res);
     });
@@ -472,15 +878,13 @@
     REGLAS.forEach(r => {
       const g = lex.reglas[r.id];
       const li = $("rule-badge-" + r.id);
-      if (g.ok) { cumplidas++; pintarItem(li, "ok", "✓ cumple", ""); return; }
+      if (g.ok) { cumplidas++; pintarItem(li, "ok", "cumple", ""); return; }
       const visible = lexIntentado || g.fallas.some(f => errorVisible(f.campo));
-      pintarItem(li, visible ? "error" : "", visible ? "✗ no cumple" : "pendiente", g.msg);
+      pintarItem(li, visible ? "error" : "", visible ? "no cumple" : "pendiente", g.msg);
     });
+    $("accordion-counter").textContent = cumplidas + " de " + REGLAS.length;
 
-    $("valid-rules-count").textContent = cumplidas;
-    $("accordion-counter").textContent = cumplidas + "/" + REGLAS.length;
-    [...cuadritos.children].forEach((c, i) => c.classList.toggle("lleno", i < cumplidas));
-
+    pintarTokens();
     pintarSintactico();
 
     $("btn-sintactico").disabled = !lexOk;
@@ -491,17 +895,32 @@
 
   function pintarSintactico() {
     let cumplidas = 0;
+    REGLAS_FMT.forEach(r => {
+      const li = $("fmt-badge-" + r.id);
+      if (!resSin) { pintarItem(li, "", "pendiente", ""); return; }
+      const g = resSin.formato.reglas[r.id];
+      if (g.ok) { cumplidas++; pintarItem(li, "ok", "cumple", ""); }
+      else pintarItem(li, "error", "no cumple", g.msg);
+    });
     REGLAS_SIN.forEach(r => {
       const li = $("sin-badge-" + r.id);
       if (!resSin) { pintarItem(li, "", "pendiente", ""); return; }
       const x = resSin.reglas[r.id];
       if (x.ok) cumplidas++;
       if (x.na) pintarItem(li, "na", "no aplica", "");
-      else if (x.ok) pintarItem(li, "ok", "✓ cumple", "");
-      else pintarItem(li, "error", "✗ no cumple", x.msg);
+      else if (x.ok) pintarItem(li, "ok", "cumple", "");
+      else pintarItem(li, "error", "no cumple", x.msg);
     });
-    $("contador-sintactico").textContent = resSin ? cumplidas + "/" + REGLAS_SIN.length : "pendiente";
-    $("nota-sintactico").hidden = !!resSin;
+    const liG = $("gr-badge-g1");
+    if (!resSin) pintarItem(liG, "", "pendiente", "");
+    else if (resSin.gramatica.ok) { cumplidas++; pintarItem(liG, "ok", "cumple", ""); }
+    else pintarItem(liG, "error", "no cumple", resSin.gramatica.error.msg);
+    const arbolOk = !!resSin && resSin.gramatica.ok;
+    $("arbol-wrap").hidden = !arbolOk;
+    if (arbolOk) $("arbol").textContent = arbolTexto(resSin.gramatica.arbol);
+    const total = REGLAS_FMT.length + REGLAS_SIN.length + REGLAS_GR.length;
+    $("contador-sintactico").textContent = resSin ? cumplidas + " de " + total + " reglas" : "";
+    pintarErrores();
     $("secuencia-wrap").hidden = !resSin;
     if (resSin) {
       $("secuencia").textContent = resSin.secuencia
@@ -509,6 +928,42 @@
         .join("\n")
         .replace(/\n   -\n   /g, " - ");   // ORIGEN: TLC - DESTINO: CUN en una línea
     }
+  }
+
+  /* ---------- salida del léxico: tabla de símbolos ---------- */
+  const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const verLexema = l => (l === "" ? '<span class="tenue">(vacío)</span>' : esc(l));
+
+  function pintarTokens() {
+    const panel = $("panel-tokens");
+    const ver = lexIntentado;           // aparece al dar clic en "Validar léxico"
+    panel.hidden = !ver;
+    if (!ver) return;
+    const toks = construirTokens(state);
+    const malos = toks.filter(t => t.tipo === "ERROR").length;
+    $("contador-tokens").textContent = toks.length + " lexemas" + (malos ? ", " + malos + " con error" : "");
+    $("tabla-tokens").querySelector("tbody").innerHTML = toks.map(t =>
+      '<tr' + (t.tipo === "ERROR" ? ' class="fila-error"' : "") + '><td>' + t.n + '</td><td class="lexema">' + verLexema(t.lexema) +
+      '</td><td>' + t.tipo + '</td><td>' + t.ren + '</td><td>' + t.col + '</td></tr>').join("");
+    $("entrada").innerHTML = toks.lineas.map((l, i) =>
+      '<span class="num">' + (i + 1) + '</span>' + (l === "" ? "" : esc(l))).join("\n");
+  }
+
+  /* ---------- salida del sintáctico: tabla de errores ---------- */
+  function pintarErrores() {
+    const caja = $("salida-sintactico");
+    caja.hidden = !resSin;
+    $("nota-sintactico").hidden = !!resSin;
+    if (!resSin) return;
+    const errs = resSin.errores;
+    $("sin-errores").hidden = errs.length > 0;
+    $("tabla-errores").hidden = errs.length === 0;
+    $("contador-errores").textContent = errs.length ? errs.length + (errs.length === 1 ? " error" : " errores") : "sin errores";
+    $("tabla-errores").querySelector("tbody").innerHTML = errs.map((e, i) =>
+      '<tr><td>' + (i + 1) + '</td><td>' + (e.tok ? e.tok.ren : "—") + '</td><td>' + (e.tok ? e.tok.col : "—") +
+      '</td><td class="lexema">' + (e.tok || e.lexema ? verLexema(e.lexema) : "—") + '</td><td>' + (e.tok ? e.tok.tipo : "—") +
+      '</td><td>' + esc(e.esperado) + (e.detalle ? '<div class="detalle">' + esc(e.detalle) + '</div>' : "") +
+      '</td><td>' + e.regla + '</td></tr>').join("");
   }
 
   function mensaje(html, tipo) {
@@ -552,7 +1007,6 @@
 
     $("barcode-placeholder").hidden = generado;
     $("barcode-container").hidden = !generado;
-    $("sello").hidden = !generado;
 
     if (generado) {
       let bcbp = "M1" + state.pax.padEnd(20, " ").slice(0, 20) + " E" + state.pnr +
@@ -560,8 +1014,6 @@
       if (state.tipo === "CON ESCALA") bcbp += " " + state.t2orig + state.t2dest + state.t2vuelo + " " + state.t2asiento;
       $("barcode-svg").innerHTML = codigoBarras(bcbp);
       $("barcode-legend").textContent = bcbp.replace(/\s+/g, " ");
-      const [d, m, a] = state.t1fecha.split("/");
-      $("sello-fecha").textContent = state.t1orig + " · " + d + " " + MESES[Number(m) - 1] + " " + a;
     }
   }
 
@@ -661,11 +1113,12 @@
     lexOk = lex.ok;
     render();
     if (lexOk) {
-      mensaje("✓ Léxico correcto: se cumplen las " + REGLAS.length + " reglas. Ya puedes dar clic en <b>Validar sintáctico</b>.", "ok");
+      $("panel-tokens").scrollIntoView({ behavior: "smooth", block: "start" });
+      mensaje("Léxico correcto: todos los datos son del tipo esperado. Revisa la tabla de símbolos abajo y después da clic en <b>Validar sintáctico</b>.", "ok");
       $("btn-sintactico").focus();
     } else {
       const malas = REGLAS.filter(r => !lex.reglas[r.id].ok).length;
-      mensaje("✗ " + malas + (malas === 1 ? " regla léxica no se cumple" : " reglas léxicas no se cumplen") + ". Corrige los campos marcados en rojo.", "error");
+      mensaje(malas + (malas === 1 ? " regla léxica no se cumple" : " reglas léxicas no se cumplen") + ". Corrige los campos marcados en rojo (en la tabla de símbolos aparecen como ERROR).", "error");
       const primero = CAMPOS.find(c => !lex.campos[c.id].ok) ||
                       CRUCES.map(x => ({ id: x.abo, ok: lex.campos[x.id].ok })).find(x => !x.ok);
       if (primero) irA(primero.id);
@@ -680,13 +1133,12 @@
     generado = false;
     render();
     if (sinOk) {
-      mensaje("✓ Sintáctico correcto. Ya puedes dar clic en <b>Generar pase</b>.", "ok");
+      mensaje("Sintáctico correcto, no hay errores. Ya puedes dar clic en <b>Generar pase</b>.", "ok");
       $("btn-generate").focus();
     } else {
-      const malas = REGLAS_SIN.filter(r => !resSin.reglas[r.id].ok).length;
-      mensaje("✗ " + malas + (malas === 1 ? " regla sintáctica no se cumple" : " reglas sintácticas no se cumplen") + ". Revisa la lista de reglas sintácticas.", "error");
-      $("panel-sintactico").open = true;
-      $("panel-sintactico").scrollIntoView({ behavior: "smooth", block: "start" });
+      const n = resSin.errores.length;
+      mensaje((n === 1 ? "Se encontró 1 error sintáctico" : "Se encontraron " + n + " errores sintácticos") + ". Revisa la tabla de errores.", "error");
+      $("salida-sintactico").scrollIntoView({ behavior: "smooth", block: "start" });
     }
   });
 
@@ -695,7 +1147,7 @@
     if (!sinOk) return;
     generado = true;
     render();
-    mensaje("✓ Pase de abordar generado.", "ok");
+    mensaje("Pase de abordar generado.", "ok");
     if (window.innerWidth <= 960) $("boarding-pass-card").scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
