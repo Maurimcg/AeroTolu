@@ -313,7 +313,7 @@
      2. REGLAS SINTÁCTICAS
      Aquí se corrige todo: primero el formato de cada dato (R1–R15)
      y luego, con los datos armados en la secuencia del pase
-     (Etiqueta → : → Dato), las 12 reglas de estructura (S1–S12).
+     (Etiqueta → : → Dato), las 10 reglas de estructura (S1–S10).
      ========================================================= */
 
   const ORDEN_TRAMO = ["VUELO", "ORIGEN", "-", "DESTINO", "FECHA", "SALIDA", "ABORDAJE", "PUERTA", "ASIENTO"];
@@ -353,16 +353,16 @@
     { id: "g1", desc: "La lista de tokens pertenece al lenguaje de la gramática G (parser descendente recursivo)" }
   ];
   const REGLAS_SIN = [
-    { id: "s1",  desc: "Orden: Aerolínea → PASE DE ABORDAR → Reservación → Pasajero → Clase → Tipo de vuelo → Tramo(s) → Grupo → Código de barras" },
+    { id: "s1",  desc: "Orden: Aerolínea → PASE DE ABORDAR → Reservación → Pasajero → Clase → Tipo de vuelo → Tramo → Grupo → Código de barras" },
     { id: "s2",  desc: "Cada dato precedido por su etiqueta y : (Etiqueta → : → Dato)" },
     { id: "s3",  desc: "Pasajero después de la reservación y antes de la clase" },
-    { id: "s4",  desc: "Tipo de vuelo antes del primer tramo" },
-    { id: "s5",  desc: "Cada tramo inicia con TRAMO y su número: TRAMO n → Vuelo → Origen → Destino → Fecha → Salida → Abordaje → Puerta → Asiento" },
-    { id: "s8",  desc: "Origen y destino juntos, separados por - (Origen → - → Destino)" },
-    { id: "s9",  desc: "Fecha antes de la hora de salida del tramo" },
-    { id: "s10", desc: "Abordaje después de la salida y antes de la puerta y del asiento" },
-    { id: "s11", desc: "Grupo de abordaje después del último tramo" },
-    { id: "s12", desc: "Código de barras al final, después del grupo de abordaje" }
+    { id: "s4",  desc: "Tipo de vuelo antes del tramo" },
+    { id: "s5",  desc: "El tramo inicia con TRAMO y su número (1): TRAMO 1 → Vuelo → Origen → Destino → Fecha → Salida → Abordaje → Puerta → Asiento" },
+    { id: "s6",  desc: "Origen y destino juntos, separados por - (Origen → - → Destino)" },
+    { id: "s7",  desc: "Fecha antes de la hora de salida" },
+    { id: "s8",  desc: "Abordaje después de la salida y antes de la puerta y del asiento" },
+    { id: "s9",  desc: "Grupo de abordaje después del tramo" },
+    { id: "s10", desc: "Código de barras al final, después del grupo de abordaje" }
   ];
 
   function validarSintactico(s) {
@@ -405,7 +405,7 @@
 
     // S4: tipo de vuelo antes del primer tramo
     const iTipo = pos("TIPO DE VUELO");
-    res.s4 = (iTipo !== -1 && tramos.length && iTipo < tramos[0].inicio) ? OK : no("TIPO DE VUELO debe ir antes del primer tramo");
+    res.s4 = (iTipo !== -1 && tramos.length && iTipo < tramos[0].inicio) ? OK : no("TIPO DE VUELO debe ir antes del tramo");
 
     // S5: estructura de cada tramo
     (function () {
@@ -424,7 +424,7 @@
       res.s5 = errores.length ? no(errores.join(" · ")) : OK;
     })();
 
-    // S8: ORIGEN → - → DESTINO juntos
+    // S6: ORIGEN → - → DESTINO juntos
     (function () {
       const errores = [];
       tramos.forEach(tr => {
@@ -433,10 +433,10 @@
         if (i === -1 || enTramo(tr, "DESTINO") === -1) { errores.push("Al " + nom + " le falta origen o destino"); return; }
         if (!(tr.toks[i + 1] && tr.toks[i + 1].etq === "-" && tr.toks[i + 2] && tr.toks[i + 2].etq === "DESTINO")) errores.push("En el " + nom + " origen y destino no están juntos con -");
       });
-      res.s8 = errores.length ? no(errores.join(" · ")) : OK;
+      res.s6 = errores.length ? no(errores.join(" · ")) : OK;
     })();
 
-    // S9: fecha antes de salida
+    // S7: fecha antes de salida
     (function () {
       const errores = [];
       tramos.forEach(tr => {
@@ -444,10 +444,10 @@
         if (f === -1 || sa === -1) errores.push("Al " + NOMBRE_T[tr.grupo] + " le falta fecha u hora de salida");
         else if (f > sa) errores.push("En el " + NOMBRE_T[tr.grupo] + " la fecha va después de la salida");
       });
-      res.s9 = errores.length ? no(errores.join(" · ")) : OK;
+      res.s7 = errores.length ? no(errores.join(" · ")) : OK;
     })();
 
-    // S10: salida → abordaje → puerta y asiento
+    // S8: salida → abordaje → puerta y asiento
     (function () {
       const errores = [];
       tramos.forEach(tr => {
@@ -455,16 +455,16 @@
         if ([sa, ab, pu, as].includes(-1)) errores.push("Al " + NOMBRE_T[tr.grupo] + " le falta salida, abordaje, puerta o asiento");
         else if (!(ab > sa && ab < pu && ab < as)) errores.push("En el " + NOMBRE_T[tr.grupo] + " el abordaje está fuera de lugar");
       });
-      res.s10 = errores.length ? no(errores.join(" · ")) : OK;
+      res.s8 = errores.length ? no(errores.join(" · ")) : OK;
     })();
 
-    // S11: grupo después del último tramo
+    // S9: grupo después del último tramo
     const iG = pos("GRUPO");
-    res.s11 = (iG !== -1 && tramos.length && iG > tramos[tramos.length - 1].fin) ? OK : no("GRUPO debe ir después del último tramo");
+    res.s9 = (iG !== -1 && tramos.length && iG > tramos[tramos.length - 1].fin) ? OK : no("GRUPO debe ir después del tramo");
 
-    // S12: código de barras al final
+    // S10: código de barras al final
     const iB = pos("CÓDIGO DE BARRAS");
-    res.s12 = (iB === t.length - 1 && iB > iG) ? OK : no("El CÓDIGO DE BARRAS debe ir al final, después del GRUPO");
+    res.s10 = (iB === t.length - 1 && iB > iG) ? OK : no("El CÓDIGO DE BARRAS debe ir al final, después del GRUPO");
 
     const formato = validarFormato(s);
     const tokens = construirTokens(s, t);
@@ -521,7 +521,7 @@
       agregar(valDe(item), ESPERADO.r14 + " (" + s[x.sal] + ")", "R14", r.msg, s[x.abo]);
     });
 
-    // b) estructura del pase (S1–S12)
+    // b) estructura del pase (S1–S10)
     const mapeadas = new Set();
     tramos.forEach((tr, n) => {
       const cab = tr.toks[0];
@@ -538,8 +538,8 @@
         mapeadas.add("s5");
       });
     });
-    // S8–S10 fallan solo cuando falta algo dentro del tramo, que ya se reportó en S5
-    if (mapeadas.has("s5")) ["s8", "s9", "s10"].forEach(id => mapeadas.add(id));
+    // S6–S8 fallan solo cuando falta algo dentro del tramo, que ya se reportó en S5
+    if (mapeadas.has("s5")) ["s6", "s7", "s8"].forEach(id => mapeadas.add(id));
     REGLAS_SIN.forEach(r => {
       if (!res[r.id].ok && !mapeadas.has(r.id)) agregar(null, res[r.id].msg, r.id.toUpperCase(), "");
     });
