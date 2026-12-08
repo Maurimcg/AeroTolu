@@ -133,7 +133,7 @@
     { id: "r3",  desc: "Clase (Turista | Premier | Primera)" },
     { id: "r4",  desc: "Tipo de vuelo (DIRECTO | CON ESCALA)" },
     { id: "r5",  desc: "Número de vuelo (AT + 4 dígitos)" },
-    { id: "r6",  desc: "Aeropuerto IATA: destino, escala y origen del tramo 2 (3 letras, distinto de TLC)" },
+    { id: "r6",  desc: "Destino IATA (3 letras, distinto de TLC)" },
     { id: "r7",  desc: "Fecha (dd/mm/aaaa y que exista)" },
     { id: "r8",  desc: "Hora de salida (24 h, hh:mm)" },
     { id: "r9",  desc: "Hora de abordaje (24 h, hh:mm)" },
@@ -146,9 +146,8 @@
   ];
 
   // De qué TIPO es cada campo (lo revisa el léxico) y qué regla de formato
-  // lo revisa después (lo revisa el sintáctico). Los campos "opcional"
-  // (Escala y Tramo 2) solo se revisan si tienen algo escrito; si deben
-  // estar o no lo decide la validación sintáctica (S6 y S7).
+  // lo revisa después (lo revisa el sintáctico). DIRECTO y CON ESCALA usan
+  // los mismos campos: un solo tramo.
   function camposTramo(p, opcional) {
     const T = p === "t1" ? "Tramo 1" : "Tramo 2";
     return [
@@ -169,14 +168,11 @@
     { id: "clase", tipo: "cadena", regla: "r3", nombre: "Clase" },
     { id: "tipo",  tipo: "cadena", regla: "r4", nombre: "Tipo de vuelo" },
     ...camposTramo("t1", false),
-    { id: "escala", tipo: "cadena", regla: "r6", nombre: "Escala", opcional: true },
-    ...camposTramo("t2", true),
     { id: "grupo", tipo: "entero", regla: "r12", nombre: "Grupo" }
   ];
   // R14 compara dos campos del mismo tramo
   const CRUCES = [
-    { id: "t1r14", sal: "t1sal", abo: "t1abo", nombre: "Tramo 1", opcional: false },
-    { id: "t2r14", sal: "t2sal", abo: "t2abo", nombre: "Tramo 2", opcional: true }
+    { id: "t1r14", sal: "t1sal", abo: "t1abo", nombre: "Tramo 1", opcional: false }
   ];
 
   function validarFormato(s) {
@@ -283,7 +279,7 @@
   const REGLAS = [
     { id: "l1", tipo: "cadena", desc: "AFD Cadena: cualquier texto (reservación, pasajero, clase, tipo de vuelo, vuelo, aeropuertos, puerta y asiento)" },
     { id: "l2", tipo: "entero", desc: "AFD Entero: solo dígitos (número de tramo y grupo de abordaje)" },
-    { id: "l3", tipo: "fecha",  desc: "AFD Fecha: números separados por / (fecha de cada tramo)" },
+    { id: "l3", tipo: "fecha",  desc: "AFD Fecha: números separados por / (fecha del tramo)" },
     { id: "l4", tipo: "hora",   desc: "AFD Hora: números separados por : (salida y abordaje)" }
   ];
   const NOMBRE_TIPO = { cadena: "Cadena", entero: "Entero", fecha: "Fecha", hora: "Hora" };
@@ -347,8 +343,6 @@
       });
     }
     tramo("t1");
-    if (s.escala !== "") dato("ESCALA", s.escala, "", "escala");
-    tramo("t2");
 
     dato("GRUPO", s.grupo, "", "grupo");
     etiqueta("CÓDIGO DE BARRAS");
@@ -364,8 +358,6 @@
     { id: "s3",  desc: "Pasajero después de la reservación y antes de la clase" },
     { id: "s4",  desc: "Tipo de vuelo antes del primer tramo" },
     { id: "s5",  desc: "Cada tramo inicia con TRAMO y su número: TRAMO n → Vuelo → Origen → Destino → Fecha → Salida → Abordaje → Puerta → Asiento" },
-    { id: "s6",  desc: "DIRECTO: exactamente un tramo (TRAMO 1)" },
-    { id: "s7",  desc: "CON ESCALA: TRAMO 1 → ESCALA: aeropuerto → TRAMO 2" },
     { id: "s8",  desc: "Origen y destino juntos, separados por - (Origen → - → Destino)" },
     { id: "s9",  desc: "Fecha antes de la hora de salida del tramo" },
     { id: "s10", desc: "Abordaje después de la salida y antes de la puerta y del asiento" },
@@ -431,22 +423,6 @@
       if (!tramos.length) errores.push("No hay ningún tramo");
       res.s5 = errores.length ? no(errores.join(" · ")) : OK;
     })();
-
-    // S6 / S7: según el tipo de vuelo
-    const iEsc = pos("ESCALA");
-    if (s.tipo === "DIRECTO") {
-      if (tramos.length === 1 && iEsc === -1) res.s6 = OK;
-      else res.s6 = no("Un vuelo DIRECTO lleva solo el TRAMO 1: deja vacíos la Escala y el Tramo 2");
-      res.s7 = { ok: true, na: true };
-    } else {
-      res.s6 = { ok: true, na: true };
-      const faltas = [];
-      if (iEsc === -1) faltas.push("Falta la ESCALA entre los dos tramos");
-      if (tramos.length < 2) faltas.push("Falta el TRAMO 2");
-      if (faltas.length) res.s7 = no(faltas.join(" · "));
-      else if (!(iEsc > tramos[0].fin && iEsc < tramos[1].inicio)) res.s7 = no("La ESCALA debe ir entre TRAMO 1 y TRAMO 2");
-      else res.s7 = OK;
-    }
 
     // S8: ORIGEN → - → DESTINO juntos
     (function () {
@@ -562,23 +538,6 @@
         mapeadas.add("s5");
       });
     });
-    const iEsc = t.findIndex(x => x.etq === "ESCALA");
-    if (!res.s6.ok && !res.s6.na) {
-      const extra = iEsc !== -1 ? t[iEsc] : (tramos[1] ? tramos[1].toks[0] : null);
-      agregar(tokDe(extra), "GRUPO:", "S6", "Un vuelo DIRECTO lleva solo el TRAMO 1; la Escala y el Tramo 2 van vacíos");
-      mapeadas.add("s6");
-    }
-    if (!res.s7.ok && !res.s7.na && tramos.length) {
-      const faltaEsc = iEsc === -1, faltaT2 = tramos.length < 2;
-      if (faltaEsc || faltaT2) {
-        const donde = faltaEsc ? despues(tramos[0].fin) : despues(iEsc);
-        const esp = faltaEsc && faltaT2 ? "ESCALA: y después TRAMO 2" : faltaEsc ? "ESCALA:" : "TRAMO";
-        agregar(tokDe(donde), esp, "S7", "Un vuelo CON ESCALA lleva TRAMO 1 → ESCALA → TRAMO 2");
-      } else {
-        agregar(tokDe(t[iEsc]), "ESCALA entre TRAMO 1 y TRAMO 2", "S7", res.s7.msg);
-      }
-      mapeadas.add("s7");
-    }
     // S8–S10 fallan solo cuando falta algo dentro del tramo, que ya se reportó en S5
     if (mapeadas.has("s5")) ["s8", "s9", "s10"].forEach(id => mapeadas.add(id));
     REGLAS_SIN.forEach(r => {
@@ -608,12 +567,12 @@
   const PALABRAS_RESERVADAS = [
     "AeroToluca", "PASE DE ABORDAR", "RESERVACIÓN", "PASAJERO", "CLASE", "TIPO DE VUELO",
     "TRAMO", "VUELO", "ORIGEN", "DESTINO", "FECHA", "SALIDA", "ABORDAJE", "PUERTA", "ASIENTO",
-    "ESCALA", "GRUPO", "CÓDIGO DE BARRAS", "Turista", "Premier", "Primera", "DIRECTO", "CON ESCALA"
+    "GRUPO", "CÓDIGO DE BARRAS", "Turista", "Premier", "Primera", "DIRECTO", "CON ESCALA"
   ];
   const TIPO_ETQ = {
     "RESERVACIÓN": "cadena", "PASAJERO": "cadena", "CLASE": "cadena", "TIPO DE VUELO": "cadena",
     "VUELO": "cadena", "ORIGEN": "cadena", "DESTINO": "cadena", "FECHA": "fecha", "SALIDA": "hora",
-    "ABORDAJE": "hora", "PUERTA": "cadena", "ASIENTO": "cadena", "ESCALA": "cadena", "GRUPO": "entero"
+    "ABORDAJE": "hora", "PUERTA": "cadena", "ASIENTO": "cadena", "GRUPO": "entero"
   };
   // Frases reservadas que se escriben como varias palabras en un campo.
   const LITERALES = { "CLASE": ["Turista", "Premier", "Primera"], "TIPO DE VUELO": ["DIRECTO", "CON ESCALA"] };
@@ -688,8 +647,8 @@
       "<PAX>":         [['"PASAJERO"', '":"', 'CADENA+']],
       "<CLASE>":       [['"CLASE"', '":"', '<NOMBRECLASE>']],
       "<NOMBRECLASE>": [['"Turista"'], ['"Premier"'], ['"Primera"']],
-      "<VUELOS>":      [['"TIPO DE VUELO"', '":"', '<TIPOV>']],
-      "<TIPOV>":       [['"DIRECTO"', '<TRAMO>'], ['"CON"', '"ESCALA"', '<TRAMO>', '<ESCALA>', '<TRAMO>']],
+      "<VUELOS>":      [['"TIPO DE VUELO"', '":"', '<TIPOV>', '<TRAMO>']],
+      "<TIPOV>":       [['"DIRECTO"'], ['"CON"', '"ESCALA"']],
       "<TRAMO>":       [['"TRAMO"', 'ENTERO', '<VUELO>', '<RUTA>', '<DIA>', '<SALIDA>', '<ABORDAJE>', '<PUERTA>', '<ASIENTO>']],
       "<VUELO>":       [['"VUELO"', '":"', 'CADENA']],
       "<RUTA>":        [['"ORIGEN"', '":"', 'CADENA', '"-"', '"DESTINO"', '":"', 'CADENA']],
@@ -698,7 +657,6 @@
       "<ABORDAJE>":    [['"ABORDAJE"', '":"', 'HORA']],
       "<PUERTA>":      [['"PUERTA"', '":"', 'CADENA']],
       "<ASIENTO>":     [['"ASIENTO"', '":"', 'CADENA']],
-      "<ESCALA>":      [['"ESCALA"', '":"', 'CADENA']],
       "<GRUPO>":       [['"GRUPO"', '":"', 'ENTERO']],
       "<BARRAS>":      [['"CÓDIGO DE BARRAS"']]
     }
@@ -997,21 +955,12 @@
     document.querySelectorAll(".pass-modo").forEach(el => { el.textContent = state.tipo || "———"; });
     pintarTramo("t1");
 
-    const hayEscala = state.tipo === "CON ESCALA" || CAMPOS.some(c => c.opcional && state[c.id] !== "");
-    $("pass-bloque-escala").hidden = !hayEscala;
-    if (hayEscala) {
-      poner("pass-escala", state.escala, "———");
-      $("pass-escala-sub").textContent = CIUDADES[state.escala] || "";
-      pintarTramo("t2");
-    }
-
     $("barcode-placeholder").hidden = generado;
     $("barcode-container").hidden = !generado;
 
     if (generado) {
       let bcbp = "M1" + state.pax.padEnd(20, " ").slice(0, 20) + " E" + state.pnr +
                  " " + state.t1orig + state.t1dest + state.t1vuelo + " " + state.t1asiento;
-      if (state.tipo === "CON ESCALA") bcbp += " " + state.t2orig + state.t2dest + state.t2vuelo + " " + state.t2asiento;
       $("barcode-svg").innerHTML = codigoBarras(bcbp);
       $("barcode-legend").textContent = bcbp.replace(/\s+/g, " ");
     }
@@ -1069,14 +1018,7 @@
     t1num: "1", t1vuelo: "AT1205", t1orig: "TLC", t1dest: "CUN", t1fecha: "12/12/2026",
     t1sal: "14:30", t1abo: "13:50", t1puerta: "A12", t1asiento: "14C", grupo: "2"
   };
-  const PRUEBA_ESCALA = {
-    pnr: "K7TQ2M", pax: "HERNANDEZ/CARLOS", clase: "Premier", tipo: "CON ESCALA",
-    t1num: "1", t1vuelo: "AT1205", t1orig: "TLC", t1dest: "GDL", t1fecha: "12/12/2026",
-    t1sal: "08:30", t1abo: "07:50", t1puerta: "A12", t1asiento: "14C",
-    escala: "GDL",
-    t2num: "2", t2vuelo: "AT1310", t2orig: "GDL", t2dest: "CUN", t2fecha: "12/12/2026",
-    t2sal: "11:45", t2abo: "11:05", t2puerta: "B4", t2asiento: "9A", grupo: "2"
-  };
+  const PRUEBA_ESCALA = Object.assign({}, PRUEBA_DIRECTO, { tipo: "CON ESCALA" });
 
   $("btn-quick-fill").addEventListener("click", () => {
     cargar(PRUEBA_DIRECTO);
