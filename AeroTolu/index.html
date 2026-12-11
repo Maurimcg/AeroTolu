@@ -201,9 +201,9 @@
 
     <div class="bloque">
       <h3>Análisis léxico</h3>
-      <p class="nota">Cada dato se revisa con su autómata (Cadena, Entero, Fecha u Hora).</p>
+      <p class="nota">Solo se revisa que cada carácter pertenezca al alfabeto Σ. Después cada lexema se clasifica con su autómata (Fecha, Hora, Entero o Cadena). El formato de cada dato lo revisa el análisis sintáctico.</p>
       <ol class="reglas" id="lista-reglas"></ol>
-      <p class="contador">Reglas léxicas cumplidas: <span id="accordion-counter">0 de 4</span></p>
+      <p class="contador">Reglas léxicas cumplidas: <span id="accordion-counter">0 de 1</span></p>
 
       <div id="panel-tokens" hidden>
         <h4>Tabla de símbolos <span class="contador" id="contador-tokens"></span></h4>
