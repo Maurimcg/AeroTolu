@@ -36,6 +36,14 @@
     const f = new Date(a, m - 1, d);
     return f.getFullYear() === a && f.getMonth() === m - 1 && f.getDate() === d;
   }
+  // Rango permitido para la fecha del vuelo: desde hoy (día en que se reserva) hasta 1 año después
+  const dosDig = n => String(n).padStart(2, "0");
+  const verFecha = f => dosDig(f.getDate()) + "/" + dosDig(f.getMonth() + 1) + "/" + f.getFullYear();
+  function rangoFecha() {
+    const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    const max = new Date(hoy); max.setFullYear(max.getFullYear() + 1);
+    return { hoy, max };
+  }
   function minutos(h) {
     const [hh, mm] = h.split(":").map(Number);
     return hh * 60 + mm;
@@ -83,10 +91,15 @@
     },
     r7(v) {
       if (!RE.r7.test(v)) {
-        if (!/^\d{2}\/\d{2}\/\d{4}$/.test(v)) return no("Formato dd/mm/aaaa, p. ej. 12/12/2026");
+        if (!/^\d{2}\/\d{2}\/\d{4}$/.test(v)) return no("Formato dd/mm/aaaa, p. ej. 23/10/2027");
         return no("Día 01–31 y mes 01–12");
       }
       if (!fechaExiste(v)) return no("Esa fecha no existe en el calendario");
+      const [d, m, a] = v.split("/").map(Number);
+      const f = new Date(a, m - 1, d);
+      const { hoy, max } = rangoFecha();
+      if (f < hoy) return no("La fecha no puede ser anterior a hoy (" + verFecha(hoy) + ")");
+      if (f > max) return no("La fecha no puede ser más de 1 año después de hoy (máximo " + verFecha(max) + ")");
       return OK;
     },
     hora(v) {
@@ -134,7 +147,7 @@
     { id: "r4",  desc: "Tipo de vuelo (DIRECTO | CON ESCALA)" },
     { id: "r5",  desc: "Número de vuelo (AT + 4 dígitos)" },
     { id: "r6",  desc: "Destino IATA (3 letras, distinto de TLC)" },
-    { id: "r7",  desc: "Fecha (dd/mm/aaaa y que exista)" },
+    { id: "r7",  desc: "Fecha (dd/mm/aaaa, desde hoy y máximo 1 año después)" },
     { id: "r8",  desc: "Hora de salida (24 h, hh:mm)" },
     { id: "r9",  desc: "Hora de abordaje (24 h, hh:mm)" },
     { id: "r10", desc: "Puerta (A o B + 1–2 dígitos)" },
@@ -579,7 +592,7 @@
     r4:  "DIRECTO o CON ESCALA",
     r5:  "AT seguido de 4 dígitos (ej. AT1205)",
     r6:  "3 letras mayúsculas de un aeropuerto distinto de TLC (ej. CUN)",
-    r7:  "una fecha que exista, con formato dd/mm/aaaa (ej. 23/10/2026)",
+    get r7() { const { hoy, max } = rangoFecha(); return "una fecha dd/mm/aaaa entre " + verFecha(hoy) + " y " + verFecha(max); },
     r8:  "una hora de 24 h con formato hh:mm (ej. 07:45)",
     r9:  "una hora de 24 h con formato hh:mm (ej. 07:45)",
     r10: "A o B seguida de 1 o 2 dígitos (ej. A12)",
@@ -1117,7 +1130,7 @@
 
   const PRUEBA_DIRECTO = {
     pnr: "K7TQ2M", pax: "HERNANDEZ/CARLOS", clase: "Premier", tipo: "DIRECTO",
-    t1num: "1", t1vuelo: "AT1205", t1orig: "TLC", t1dest: "CUN", t1fecha: "12/12/2026",
+    t1num: "1", t1vuelo: "AT1205", t1orig: "TLC", t1dest: "CUN", t1fecha: verFecha(new Date(Date.now() + 7 * 864e5)),   // una semana después de hoy
     t1sal: "14:30", t1abo: "13:50", t1puerta: "A12", t1asiento: "14C", grupo: "2"
   };
   const PRUEBA_ESCALA = Object.assign({}, PRUEBA_DIRECTO, { tipo: "CON ESCALA" });
