@@ -191,6 +191,7 @@ ol.reglas .msg:empty { display: none; }
 .tabla td.lexema { font-family: var(--mono); }
 .tabla tr.fila-error td { background: var(--rojo-claro); color: var(--rojo); }
 .tabla .detalle { font-size: 12px; color: var(--tenue); margin-top: 2px; }
+.tabla tr.fila-error .detalle { color: var(--rojo); font-family: var(--letra); }
 .tenue { color: var(--tenue); font-style: italic; font-family: var(--letra); }
 
 .sin-errores { margin: 8px 0 0; padding: 10px 12px; background: var(--verde-claro); color: var(--verde); border-radius: 4px; }

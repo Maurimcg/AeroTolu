@@ -341,9 +341,15 @@
   const VACIO = "Campo vacío: escribe un dato";
   const lista = a => a.map(nombreSimbolo).join(" o ");
   const verCar = ch => (ch === " " ? "un espacio" : "“" + ch + "”");
-  function tokenDe(tipo) {
+  // Mensaje de error de un AFD que no aceptó (ini = columnas antes de la palabra)
+  function mensajeAFD(tipo, r, ini) {
     const afd = AFD[tipo];
     const art = tipo === "entero" ? "un " : "una ";   // una Cadena, un Entero, una Fecha, una Hora
+    if (r.pos !== null) return "No es " + art + afd.nombre + ": en la posición " + (ini + r.pos) + " se encontró " + verCar(r.ch) + " y se esperaba " + lista(r.esperado);
+    return "No es " + art + afd.nombre + ": termina antes de tiempo, se esperaba " + lista(r.esperado);
+  }
+  function tokenDe(tipo) {
+    const afd = AFD[tipo];
     return function (v) {
       if (v === "" || (tipo === "cadena" && v.trim() === "")) return no(VACIO);
       // En una Cadena los espacios separan lexemas: se revisa palabra por palabra
@@ -354,9 +360,7 @@
       } else partes.push({ txt: v, ini: 0 });
       for (const p of partes) {
         const r = correrAFD(afd, p.txt);
-        if (r.ok) continue;
-        if (r.pos !== null) return no("No es " + art + afd.nombre + ": en la posición " + (p.ini + r.pos) + " se encontró " + verCar(r.ch) + " y se esperaba " + lista(r.esperado));
-        return no("No es " + art + afd.nombre + ": termina antes de tiempo, se esperaba " + lista(r.esperado));
+        if (!r.ok) return no(mensajeAFD(tipo, r, p.ini));
       }
       return { ok: true };
     };
@@ -678,8 +682,8 @@
     const lineas = [];
     let ren = 0;
     const renglon = texto => { ren++; lineas.push(texto); };
-    const add = (tipo, lexema, col, camino) => {
-      toks.push({ n: toks.length + 1, tipo, lexema, ren, col, camino: camino || null });
+    const add = (tipo, lexema, col, camino, msg) => {
+      toks.push({ n: toks.length + 1, tipo, lexema, ren, col, camino: camino || null, msg: msg || "" });
       return toks.length - 1;
     };
     function palabras(texto) {
@@ -701,10 +705,11 @@
         return;
       }
       const partes = tipoDato === "cadena" ? palabras(lexema) : [{ lexema, col: 1 }];
-      if (!partes.length || partes[0].lexema === "") { add("ERROR", lexema, 1, [AFD[tipoDato].inicial]); return; }
+      if (!partes.length || partes[0].lexema === "") { add("ERROR", lexema, 1, [AFD[tipoDato].inicial], VACIO); return; }
       partes.forEach(w => {
         const r = correrAFD(AFD[tipoDato], w.lexema);
-        add(r.ok ? AFD[tipoDato].nombre.toUpperCase() : "ERROR", w.lexema, w.col, r.camino);
+        if (r.ok) add(AFD[tipoDato].nombre.toUpperCase(), w.lexema, w.col, r.camino);
+        else add("ERROR", w.lexema, w.col, r.camino, mensajeAFD(tipoDato, r, w.col - 1));
       });
     }
     (secuencia || construirSecuencia(s)).forEach(x => {
@@ -894,7 +899,7 @@
     const wrap = $("field-wrap-" + id);
     const ayuda = wrap.querySelector(".ayuda");
     let estado = "";
-    if (res.omitido) estado = "";
+    if (res.omitido || res.lexico) estado = "";   // los errores léxicos solo se ven abajo (análisis léxico y tabla de símbolos)
     else if (res.ok && state[id] !== "") estado = "ok";
     else if (!res.ok && errorVisible(id)) estado = "error";
     wrap.dataset.estado = estado;
@@ -915,7 +920,8 @@
     const fmt = resSin ? resSin.formato : null;
     CAMPOS.forEach(c => {
       let res = lex.campos[c.id];
-      if (res.ok && fmt) {
+      if (!res.ok) res = { ok: false, lexico: true };
+      else if (fmt) {
         res = fmt.campos[c.id];
         // R14 se muestra en el campo de abordaje cuando las dos horas ya tienen buen formato
         const cruce = CRUCES.find(x => x.abo === c.id);
@@ -997,7 +1003,8 @@
     $("contador-tokens").textContent = toks.length + " lexemas" + (malos ? ", " + malos + " con error" : "");
     $("tabla-tokens").querySelector("tbody").innerHTML = toks.map(t =>
       '<tr' + (t.tipo === "ERROR" ? ' class="fila-error"' : "") + '><td>' + t.n + '</td><td class="lexema">' + verLexema(t.lexema) +
-      '</td><td>' + t.tipo + '</td><td>' + t.ren + '</td><td>' + t.col + '</td></tr>').join("");
+      '</td><td>' + t.tipo + (t.msg ? '<div class="detalle">' + esc(t.msg) + '</div>' : "") +
+      '</td><td>' + t.ren + '</td><td>' + t.col + '</td></tr>').join("");
     $("entrada").innerHTML = toks.lineas.map((l, i) =>
       '<span class="num">' + (i + 1) + '</span>' + (l === "" ? "" : esc(l))).join("\n");
   }
@@ -1132,13 +1139,6 @@
     render();
   });
 
-  function irA(id) {
-    const wrap = $("field-wrap-" + id);
-    if (!wrap) return;
-    wrap.scrollIntoView({ behavior: "smooth", block: "center" });
-    const inp = wrap.querySelector("input");
-    if (inp) inp.focus({ preventScroll: true });
-  }
 
   // PASO 1: léxico
   $("btn-lexico").addEventListener("click", () => {
@@ -1155,10 +1155,8 @@
       $("btn-sintactico").focus();
     } else {
       const malas = REGLAS.filter(r => !lex.reglas[r.id].ok).length;
-      mensaje(malas + (malas === 1 ? " regla léxica no se cumple" : " reglas léxicas no se cumplen") + ". Corrige los campos marcados en rojo (en la tabla de símbolos aparecen como ERROR).", "error");
-      const primero = CAMPOS.find(c => !lex.campos[c.id].ok) ||
-                      CRUCES.map(x => ({ id: x.abo, ok: lex.campos[x.id].ok })).find(x => !x.ok);
-      if (primero) irA(primero.id);
+      mensaje(malas + (malas === 1 ? " regla léxica no se cumple" : " reglas léxicas no se cumplen") + ". Revisa abajo el análisis léxico y la tabla de símbolos (los lexemas con error aparecen como ERROR).", "error");
+      $("lista-reglas").scrollIntoView({ behavior: "smooth", block: "start" });
     }
   });
 
