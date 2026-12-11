@@ -208,43 +208,120 @@
   }
 
   /* =========================================================
-     1b. REGLAS LÉXICAS (solo TIPO de dato) — AUTÓMATAS FINITOS
+     1b. REGLAS LÉXICAS — AUTÓMATAS FINITOS
      El léxico reconoce el "token": ¿lo escrito es una Cadena, un
-     Entero, una Fecha o una Hora? NO juzga si el dato es correcto
-     (longitud, mayúsculas, rangos...): eso lo corrige el sintáctico.
+     Entero, una Fecha o una Hora? Solo se aceptan símbolos del
+     alfabeto Σ del documento. La Fecha y la Hora además deben
+     EXISTIR: la hora va de 00:00 a 23:59 y la fecha respeta los
+     días de cada mes y los años bisiestos.
      Cada tipo es un AFD  M = (Q, Σ, δ, q0, F)  que se recorre
      carácter por carácter. Si un símbolo no tiene transición, el
      autómata cae al estado de error (rechaza).
-       Cadena -> (cualquier carácter)+
+       Cadena -> (letra | dígito | signo)+      signo = : / - . ,
        Entero -> dígito+
-       Fecha  -> dígito+ / dígito+ / dígito+
-       Hora   -> dígito+ : dígito+
+       Fecha  -> dd/mm/aaaa que exista
+       Hora   -> hh:mm de 00:00 a 23:59
+     Los espacios separan lexemas, no forman parte de ellos.
      ========================================================= */
+
+  // Símbolos de las transiciones:
+  //   "letra"  A–Z, a–z        "dígito"  0–9        "signo"  : / - . ,
+  //   "d:0–3"  dígito dentro de un conjunto (rangos con – y comas)
+  //   cualquier otro texto: ese carácter exacto ("/" o ":")
+  const SIGNOS = [":", "/", "-", ".", ","];
+  const D = conj => "d:" + conj;
 
   const AFD = {
     cadena: { nombre: "Cadena", inicial: "q0", aceptacion: ["q1"],
-      trans: { q0: { cualquiera: "q1" }, q1: { cualquiera: "q1" } } },
+      trans: {
+        q0: { letra: "q1", "dígito": "q1", signo: "q1" },
+        q1: { letra: "q1", "dígito": "q1", signo: "q1" }
+      } },
     entero: { nombre: "Entero", inicial: "q0", aceptacion: ["q1"],
       trans: { q0: { "dígito": "q1" }, q1: { "dígito": "q1" } } },
-    fecha: { nombre: "Fecha", inicial: "q0", aceptacion: ["q5"],
+
+    // Fecha dd/mm/aaaa que exista.
+    //   Día:  D = 01–28,  D29 = 29,  D30 = 30,  D31 = 31
+    //   Mes:  según el día, solo los meses que tienen ese día
+    //         (29/02 pasa a revisar si el año es bisiesto)
+    //   Año:  4 dígitos; para 29/02 el año debe ser bisiesto:
+    //         divisible entre 4 y no entre 100, o divisible entre 400
+    fecha: { nombre: "Fecha", inicial: "q0", aceptacion: ["A4", "B5"],
       trans: {
-        q0: { "dígito": "q1" }, q1: { "dígito": "q1", "/": "q2" },
-        q2: { "dígito": "q3" }, q3: { "dígito": "q3", "/": "q4" },
-        q4: { "dígito": "q5" }, q5: { "dígito": "q5" }
+        // día
+        q0:  { [D("0")]: "d0", [D("1")]: "d1", [D("2")]: "d2", [D("3")]: "d3" },
+        d0:  { [D("1–9")]: "D" },
+        d1:  { "dígito": "D" },
+        d2:  { [D("0–8")]: "D", [D("9")]: "D29" },
+        d3:  { [D("0")]: "D30", [D("1")]: "D31" },
+        D:   { "/": "m" },
+        D29: { "/": "m29" },
+        D30: { "/": "m30" },
+        D31: { "/": "m31" },
+        // mes
+        m:     { [D("0")]: "m0",   [D("1")]: "m1" },
+        m0:    { [D("1–9")]: "M" },
+        m1:    { [D("0–2")]: "M" },
+        m29:   { [D("0")]: "m29_0", [D("1")]: "m29_1" },
+        m29_0: { [D("2")]: "MF", [D("1,3–9")]: "M" },
+        m29_1: { [D("0–2")]: "M" },
+        m30:   { [D("0")]: "m30_0", [D("1")]: "m30_1" },
+        m30_0: { [D("1,3–9")]: "M" },
+        m30_1: { [D("0–2")]: "M" },
+        m31:   { [D("0")]: "m31_0", [D("1")]: "m31_1" },
+        m31_0: { [D("1,3,5,7,8")]: "M" },
+        m31_1: { [D("0,2")]: "M" },
+        M:     { "/": "A0" },
+        MF:    { "/": "B0" },
+        // año cualquiera (4 dígitos)
+        A0: { "dígito": "A1" }, A1: { "dígito": "A2" }, A2: { "dígito": "A3" }, A3: { "dígito": "A4" },
+        // año bisiesto para el 29 de febrero
+        B0:  { [D("0,2,4,6,8")]: "Bp", [D("1,3,5,7,9")]: "Bi" },   // millar par / impar
+        Bp:  { [D("0,4,8")]: "Bc", [D("1–3,5–7,9")]: "Bn" },        // siglo múltiplo de 4 o no
+        Bi:  { [D("2,6")]: "Bc", [D("0,1,3–5,7–9")]: "Bn" },
+        Bc:  { [D("0")]: "Bc0", [D("2,4,6,8")]: "Bpar", [D("1,3,5,7,9")]: "Bimp" },
+        Bn:  { [D("0")]: "Bn0", [D("2,4,6,8")]: "Bpar", [D("1,3,5,7,9")]: "Bimp" },
+        Bc0: { [D("0,4,8")]: "B5" },          // 00 (siglo múltiplo de 4), 04, 08
+        Bn0: { [D("4,8")]: "B5" },            // 04, 08
+        Bpar: { [D("0,4,8")]: "B5" },         // 20, 24, 28, 40...
+        Bimp: { [D("2,6")]: "B5" }            // 12, 16, 32, 36...
       } },
-    hora: { nombre: "Hora", inicial: "q0", aceptacion: ["q3"],
+
+    // Hora hh:mm de 00:00 a 23:59
+    hora: { nombre: "Hora", inicial: "q0", aceptacion: ["q6"],
       trans: {
-        q0: { "dígito": "q1" }, q1: { "dígito": "q1", ":": "q2" },
-        q2: { "dígito": "q3" }, q3: { "dígito": "q3" }
+        q0: { [D("0–1")]: "q1", [D("2")]: "q2" },
+        q1: { "dígito": "q3" },
+        q2: { [D("0–3")]: "q3" },
+        q3: { ":": "q4" },
+        q4: { [D("0–5")]: "q5" },
+        q5: { "dígito": "q6" }
       } }
   };
 
+  // "1,3–9" -> conjunto de dígitos {1,3,4,5,6,7,8,9}
+  function digitosDe(conj) {
+    const set = new Set();
+    conj.split(",").forEach(p => {
+      const [a, b] = p.split("–").map(Number);
+      for (let d = a; d <= (b === undefined ? a : b); d++) set.add(String(d));
+    });
+    return set;
+  }
   function coincide(simbolo, ch) {
-    if (simbolo === "cualquiera") return true;
+    if (simbolo === "letra") return /^[A-Za-z]$/.test(ch);
     if (simbolo === "dígito") return ch >= "0" && ch <= "9";
+    if (simbolo === "signo") return SIGNOS.includes(ch);
+    if (simbolo.startsWith("d:")) return digitosDe(simbolo.slice(2)).has(ch);
     return ch === simbolo;
   }
-  const NOMBRE_SIMBOLO = { cualquiera: "cualquier carácter", "dígito": "un dígito", "/": "“/”", ":": "“:”" };
+  function nombreSimbolo(x) {
+    if (x === "letra") return "una letra";
+    if (x === "dígito") return "un dígito";
+    if (x === "signo") return "un signo (: / - . ,)";
+    if (x.startsWith("d:")) return "un dígito " + x.slice(2).replace(/,/g, ", ");
+    return "“" + x + "”";
+  }
 
   // Recorre el autómata. Devuelve { ok, camino:[estados], pos, ch, esperado:[símbolos] }
   function correrAFD(afd, texto) {
@@ -262,25 +339,35 @@
   }
 
   const VACIO = "Campo vacío: escribe un dato";
-  const lista = a => a.map(x => NOMBRE_SIMBOLO[x]).join(" o ");
+  const lista = a => a.map(nombreSimbolo).join(" o ");
+  const verCar = ch => (ch === " " ? "un espacio" : "“" + ch + "”");
   function tokenDe(tipo) {
     const afd = AFD[tipo];
     const art = tipo === "entero" ? "un " : "una ";   // una Cadena, un Entero, una Fecha, una Hora
     return function (v) {
-      if (v === "") return no(VACIO);
-      const r = correrAFD(afd, v);
-      if (r.ok) return { ok: true, camino: r.camino };
-      if (r.pos !== null) return no("No es " + art + afd.nombre + ": en la posición " + r.pos + " se encontró “" + r.ch + "” y se esperaba " + lista(r.esperado));
-      return no("No es " + art + afd.nombre + ": termina antes de tiempo, se esperaba " + lista(r.esperado));
+      if (v === "" || (tipo === "cadena" && v.trim() === "")) return no(VACIO);
+      // En una Cadena los espacios separan lexemas: se revisa palabra por palabra
+      const partes = [];
+      if (tipo === "cadena") {
+        const re = /\S+/g; let m;
+        while ((m = re.exec(v))) partes.push({ txt: m[0], ini: Array.from(v.slice(0, m.index)).length });
+      } else partes.push({ txt: v, ini: 0 });
+      for (const p of partes) {
+        const r = correrAFD(afd, p.txt);
+        if (r.ok) continue;
+        if (r.pos !== null) return no("No es " + art + afd.nombre + ": en la posición " + (p.ini + r.pos) + " se encontró " + verCar(r.ch) + " y se esperaba " + lista(r.esperado));
+        return no("No es " + art + afd.nombre + ": termina antes de tiempo, se esperaba " + lista(r.esperado));
+      }
+      return { ok: true };
     };
   }
   const TOKEN = { cadena: tokenDe("cadena"), entero: tokenDe("entero"), fecha: tokenDe("fecha"), hora: tokenDe("hora") };
 
   const REGLAS = [
-    { id: "l1", tipo: "cadena", desc: "AFD Cadena: cualquier texto (reservación, pasajero, clase, tipo de vuelo, vuelo, aeropuertos, puerta y asiento)" },
+    { id: "l1", tipo: "cadena", desc: "AFD Cadena: letras, dígitos y los signos : / - . , del alfabeto (reservación, pasajero, clase, tipo de vuelo, vuelo, aeropuertos, puerta y asiento)" },
     { id: "l2", tipo: "entero", desc: "AFD Entero: solo dígitos (número de tramo y grupo de abordaje)" },
-    { id: "l3", tipo: "fecha",  desc: "AFD Fecha: números separados por / (fecha del tramo)" },
-    { id: "l4", tipo: "hora",   desc: "AFD Hora: números separados por : (salida y abordaje)" }
+    { id: "l3", tipo: "fecha",  desc: "AFD Fecha: dd/mm/aaaa y que la fecha exista (días de cada mes y años bisiestos)" },
+    { id: "l4", tipo: "hora",   desc: "AFD Hora: hh:mm y que la hora exista (00:00 a 23:59)" }
   ];
   const NOMBRE_TIPO = { cadena: "Cadena", entero: "Entero", fecha: "Fecha", hora: "Hora" };
   const REGLA_DE_TIPO = {};
@@ -564,10 +651,12 @@
      comprueba que esa lista pertenece al lenguaje de la gramática G.
      ========================================================= */
 
+  // Palabras reservadas. Las etiquetas de varias palabras (PASE DE ABORDAR,
+  // TIPO DE VUELO, CÓDIGO DE BARRAS, CON ESCALA) se separan en una PR por palabra.
   const PALABRAS_RESERVADAS = [
-    "AeroToluca", "PASE DE ABORDAR", "RESERVACIÓN", "PASAJERO", "CLASE", "TIPO DE VUELO",
+    "AeroToluca", "PASE", "DE", "ABORDAR", "RESERVACIÓN", "PASAJERO", "CLASE", "TIPO",
     "TRAMO", "VUELO", "ORIGEN", "DESTINO", "FECHA", "SALIDA", "ABORDAJE", "PUERTA", "ASIENTO",
-    "GRUPO", "CÓDIGO DE BARRAS", "Turista", "Premier", "Primera", "DIRECTO", "CON ESCALA"
+    "GRUPO", "CÓDIGO", "BARRAS", "Turista", "Premier", "Primera", "DIRECTO", "CON", "ESCALA"
   ];
   const TIPO_ETQ = {
     "RESERVACIÓN": "cadena", "PASAJERO": "cadena", "CLASE": "cadena", "TIPO DE VUELO": "cadena",
@@ -599,6 +688,12 @@
       while ((m = re.exec(texto))) out.push({ lexema: m[0], col: Array.from(texto.slice(0, m.index)).length + 1 });
       return out;
     }
+    // Una PR por palabra (PASE DE ABORDAR -> PASE, DE, ABORDAR). Regresa el índice de la primera.
+    function addPR(texto) {
+      const primero = toks.length;
+      palabras(texto).forEach(w => add("PR", w.lexema, w.col));
+      return primero;
+    }
     function valorTok(tipoDato, lexema, etq) {
       renglon(lexema);
       if (LITERALES[etq] && LITERALES[etq].includes(lexema)) {
@@ -616,7 +711,7 @@
       if (x.etq === "-") { renglon("-"); x.tok = add("GUION", "-", 1); return; }
       if (x.dato) {
         renglon(x.etq + ":");
-        x.tok = add("PR", x.etq, 1);
+        x.tok = addPR(x.etq);
         add("DOS_PUNTOS", ":", Array.from(x.etq).length + 1);
         x.valTok = toks.length;
         valorTok(TIPO_ETQ[x.etq], x.valor, x.etq);
@@ -631,7 +726,7 @@
       }
       const etq = x.etq === "[logo] AeroToluca" ? "AeroToluca" : x.etq;
       renglon(etq);
-      x.tok = add("PR", etq, 1);
+      x.tok = addPR(etq);
     });
     toks.lineas = lineas;
     return toks;
@@ -642,12 +737,12 @@
     inicial: "<PASE>",
     producciones: {
       "<PASE>":        [['<ENCAB>', '<RESERV>', '<PAX>', '<CLASE>', '<VUELOS>', '<GRUPO>', '<BARRAS>']],
-      "<ENCAB>":       [['"AeroToluca"', '"PASE DE ABORDAR"']],
+      "<ENCAB>":       [['"AeroToluca"', '"PASE"', '"DE"', '"ABORDAR"']],
       "<RESERV>":      [['"RESERVACIÓN"', '":"', 'CADENA']],
       "<PAX>":         [['"PASAJERO"', '":"', 'CADENA+']],
       "<CLASE>":       [['"CLASE"', '":"', '<NOMBRECLASE>']],
       "<NOMBRECLASE>": [['"Turista"'], ['"Premier"'], ['"Primera"']],
-      "<VUELOS>":      [['"TIPO DE VUELO"', '":"', '<TIPOV>', '<TRAMO>']],
+      "<VUELOS>":      [['"TIPO"', '"DE"', '"VUELO"', '":"', '<TIPOV>', '<TRAMO>']],
       "<TIPOV>":       [['"DIRECTO"'], ['"CON"', '"ESCALA"']],
       "<TRAMO>":       [['"TRAMO"', 'ENTERO', '<VUELO>', '<RUTA>', '<DIA>', '<SALIDA>', '<ABORDAJE>', '<PUERTA>', '<ASIENTO>']],
       "<VUELO>":       [['"VUELO"', '":"', 'CADENA']],
@@ -658,7 +753,7 @@
       "<PUERTA>":      [['"PUERTA"', '":"', 'CADENA']],
       "<ASIENTO>":     [['"ASIENTO"', '":"', 'CADENA']],
       "<GRUPO>":       [['"GRUPO"', '":"', 'ENTERO']],
-      "<BARRAS>":      [['"CÓDIGO DE BARRAS"']]
+      "<BARRAS>":      [['"CÓDIGO"', '"DE"', '"BARRAS"']]
     }
   };
   const esNT = x => x[0] === "<";
